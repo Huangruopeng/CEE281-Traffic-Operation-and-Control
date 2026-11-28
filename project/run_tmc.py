@@ -4,7 +4,7 @@ Step 1 (tuning seeds 311-330, human drivers): ALINEA with target occupancy 11-19
 delay (no ramp overflow) is kept, so that it is not chosen on the seeds it is evaluated on.
 Step 2 (evaluation seeds 281-310): no meter vs. fixed rate (600 or 900 veh/h) vs. ALINEA (17% = occupancy at
 capacity, and the chosen target), with 0% and 50% CAVs (CACC), plus a degraded-information test (detector D2 lost
-from 5 min on: the meter falls back to the fixed rate of 600 veh/h).
+from 5 min on: the meter falls back to the fixed rate of 600 veh/h) and a changed-demand test (mainline 2,000 veh/h).
 Usage (from this folder):  python run_tmc.py
 Writes outputs/tmc/ (tuning.csv, all_seeds.csv, seed_means.csv, alinea_trace_seed281.csv).
 """
@@ -25,12 +25,12 @@ TARGETS = [11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0]
 
 
 def one_run(args: tuple) -> dict:
-    label, mode, rate, target, p, failure, seed = args
+    label, mode, rate, target, p, failure, mainline, seed = args
     config = load_config()
     config["ramp_meter"].update(fixed_rate_vph=rate, target_occupancy_pct=target)
     metric, tables, cfg = run_case(config, penetration=p, seed=seed, meter_mode=mode, detector_failure_s=failure,
-                                   controller="cacc")
-    return {"controller": label, "target_pct": target, **summarize(cfg, metric, tables)}
+                                   controller="cacc", mainline=mainline)
+    return {**summarize(cfg, metric, tables), "meter": label, "target_pct": target}
 
 
 def run_all(jobs: list) -> pd.DataFrame:
@@ -40,7 +40,7 @@ def run_all(jobs: list) -> pd.DataFrame:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    tuning = run_all([(f"ALINEA {t:.0f}%", "alinea", 600.0, t, 0.0, None, s) for t in TARGETS for s in TUNING_SEEDS])
+    tuning = run_all([(f"ALINEA {t:.0f}%", "alinea", 600.0, t, 0.0, None, 1900.0, s) for t in TARGETS for s in TUNING_SEEDS])
     tuning.to_csv(OUT / "tuning.csv", index=False)
     by_target = tuning.groupby("target_pct").agg(delay=("total_delay_veh_h", "mean"), overflow=("ramp_overflow_veh", "mean"),
                                                  congested=("congested", "mean"))
@@ -50,16 +50,20 @@ def main() -> None:
 
     cases = []
     for p in (0.0, 0.5):
-        cases += [("no meter", "unmetered", 600.0, 17.0, p, None), ("fixed 600 veh/h", "fixed", 600.0, 17.0, p, None),
-                  ("fixed 900 veh/h", "fixed", 900.0, 17.0, p, None), ("ALINEA 17%", "alinea", 600.0, 17.0, p, None),
-                  (f"ALINEA {best:.0f}% (tuned)", "alinea", 600.0, best, p, None)]
-    cases.append((f"ALINEA {best:.0f}%, D2 lost at 5 min", "alinea", 600.0, best, 0.0, 300.0))
+        cases += [("no meter", "unmetered", 600.0, 17.0, p, None, 1900.0),
+                  ("fixed 600 veh/h", "fixed", 600.0, 17.0, p, None, 1900.0),
+                  ("fixed 900 veh/h", "fixed", 900.0, 17.0, p, None, 1900.0),
+                  ("ALINEA 17%", "alinea", 600.0, 17.0, p, None, 1900.0),
+                  (f"ALINEA {best:.0f}% (tuned)", "alinea", 600.0, best, p, None, 1900.0)]
+    cases.append((f"ALINEA {best:.0f}%, D2 lost at 5 min", "alinea", 600.0, best, 0.0, 300.0, 1900.0))
+    cases += [("no meter, mainline 2,000", "unmetered", 600.0, 17.0, 0.0, None, 2000.0),
+              (f"ALINEA {best:.0f}%, mainline 2,000", "alinea", 600.0, best, 0.0, None, 2000.0)]
     table = run_all([(*case, seed) for case in cases for seed in SEEDS])
     table.to_csv(OUT / "all_seeds.csv", index=False)
     rows = []
-    for (label, p), g in table.groupby(["controller", "penetration"], sort=False):
+    for (label, p), g in table.groupby(["meter", "penetration"], sort=False):
         share, low, high = share_ci(g.congested)
-        row = {"controller": label, "penetration": p, "congested_share": share, "congested_share_low": low,
+        row = {"meter": label, "penetration": p, "congested_share": share, "congested_share_low": low,
                "congested_share_high": high}
         for col in ("total_delay_veh_h", "boundary_delay_veh_h", "waiting_at_10min_veh", "max_ramp_queue_veh",
                     "ramp_overflow_veh", "throughput_vph"):

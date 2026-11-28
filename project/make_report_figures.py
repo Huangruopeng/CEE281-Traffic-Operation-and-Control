@@ -51,8 +51,7 @@ def capacity_figure() -> None:
             ax.plot(100 * p, c, color=color, lw=1.8 if T == 1.0 else 1.2, ls=ls,
                     label=f"{label}" if T == 1.0 else None)
     ax.plot([], [], color="#222222", ls=":", lw=1.2, label="human T = 1.2 s")
-    ax.axhline(DEMAND, color=GRAY, ls="--", lw=1)
-    ax.text(2, DEMAND + 45, "demand 2,600 veh/h", ha="left", color="#222222", fontsize=7)
+    ax.axhline(DEMAND, color=GRAY, ls="--", lw=1, label="demand 2,600 veh/h")
     ax.set(xlabel="CAV share p [%]", ylabel="capacity C(p) [veh/h]", xlim=(0, 100), ylim=(2000, 4600))
     ax.legend(fontsize=6.5, frameon=False, loc="upper left")
     fig.tight_layout(); fig.savefig(OUT / "capacity_vs_cav_share.png"); plt.close(fig)
@@ -101,7 +100,7 @@ def platoon_figure() -> None:
             h = g[g.vehicle == vid]
             ax.plot(h.time_s, h.speed_mps, color=color, lw=1.1, label={"leader": "leader", "f01": "1st", "f05": "5th",
                                                                           "f10": "10th follower"}[vid])
-        ax.set(title=title, xlabel="time [s]", xlim=(5, 45), ylim=(10, 27))
+        ax.set(title=title, xlabel="time [s]", xlim=(5, 45), ylim=(0, 28))
         ax.title.set_fontsize(8)
     axes[0].set_ylabel("speed [m/s]")
     axes[0].legend(fontsize=6, frameon=False, loc="lower right")
@@ -120,11 +119,11 @@ def platoon_figure() -> None:
 
 def cav_time_space_figure() -> None:
     cases = [(0.0, "cacc", "no CAVs"), (0.5, "acc", "50% ACC (no V2V)"), (0.5, "cacc", "50% CACC"),
-             (1.0, "cacc", "100% CACC")]
+             (1.0, "cacc", "100% CACC")]   # all seed 281
     fig, axes = plt.subplots(1, 4, figsize=(7.0, 2.3), sharey=True)
     for ax, (p, design, title) in zip(axes, cases):
         _, tables, _ = run_case(CFG, penetration=p, seed=281, controller=design)
-        sc = time_space(ax, tables["trajectories"], title + ", seed 281")
+        sc = time_space(ax, tables["trajectories"], title)
         ax.title.set_fontsize(8)
         ax.set_xlabel("time [min]")
     axes[0].set_ylabel("position [km]")
@@ -191,13 +190,13 @@ def waves_figure() -> None:
 
 def tmc_results_figure() -> None:
     m = pd.read_csv(ROOT / "outputs" / "tmc" / "seed_means.csv")
-    order = list(dict.fromkeys(m.controller))
+    order = list(dict.fromkeys(m.meter))
     names = [c.replace(" veh/h", "").replace("ALINEA ", "A ").replace(" (tuned)", "\n(tuned)")
              .replace(", D2 lost at 5 min", ",\nD2 lost").replace("no meter", "no\nmeter").replace("fixed ", "fixed\n")
              for c in order]
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.6))
     for k, (p, color, label) in enumerate(((0.0, BLUE, "no CAVs"), (0.5, ORANGE, "50% CACC"))):
-        g = m[m.penetration == p].set_index("controller").reindex(order).dropna(subset=["congested_share"])
+        g = m[m.penetration == p].set_index("meter").reindex(order).dropna(subset=["congested_share"])
         x = np.array([order.index(c) for c in g.index]) + (k - 0.5) * 0.18
         axes[0].errorbar(x, 100 * g.congested_share, yerr=[100 * (g.congested_share - g.congested_share_low).clip(lower=0),
                          100 * (g.congested_share_high - g.congested_share)], fmt="o", color=color, ms=4, capsize=2,
@@ -223,7 +222,7 @@ def tmc_trace_figure() -> None:
     fig, axes = plt.subplots(3, 1, figsize=(3.4, 4.2), sharex=True)
     config = copy.deepcopy(CFG)
     trace = pd.read_csv(ROOT / "outputs" / "tmc" / "alinea_trace_seed281.csv")
-    target = float(pd.read_csv(ROOT / "outputs" / "tmc" / "all_seeds.csv").query("controller.str.contains('tuned')",
+    target = float(pd.read_csv(ROOT / "outputs" / "tmc" / "all_seeds.csv").query("meter.str.contains('tuned')",
                                                                                     engine="python").target_pct.iloc[0])
     config["ramp_meter"]["target_occupancy_pct"] = target
     for failure, color, label in ((None, BLUE, f"ALINEA {target:.0f}%"), (300.0, ORANGE, f"ALINEA {target:.0f}%, D2 lost at 5 min")):
@@ -260,6 +259,10 @@ def breakdown_figure() -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    if len(sys.argv) > 1:                       # e.g. python make_report_figures.py platoon_figure
+        for name in sys.argv[1:]:
+            globals()[name]()
+        return
     capacity_figure()
     cav_sweep_figure()
     cav_time_space_figure()

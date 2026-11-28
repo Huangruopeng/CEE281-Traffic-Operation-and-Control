@@ -79,5 +79,27 @@ Seed sets: evaluation seeds 281-310 (30 per point); tuning seeds 311-330 (used o
     15 points of 37%); without feedforward, congestion is higher than ours at p = 0.5-0.8 (by 10 points or more) and
     queued vehicles stop more often.
 
-## 3. Results
-(added after the runs)
+## 3. Results (30 seeds; outputs/*/seed_means.csv; prediction check)
+
+| # | Prediction | Result | Matched? |
+|---|---|---|---|
+| 1 | CACC Run 4: >= 80% congested to p = 0.3, ~50% at 0.5, <= 10% from 0.8 | 97% to p = 0.3, 87% at 0.4, 70% at 0.5, 50% at 0.6, 23% at 0.7-0.8, 10% at 0.9, 3% at 1.0 | partly: the fall comes about 0.1-0.2 later in p than the capacity curve |
+| 2 | ACC: >= 90% congested at every share | 93-100% at every share; delay rises from 10.1 to 20.9 veh h at p = 1; throughput falls 1,818 -> 1,480 veh/h | yes, and ACC is worse than human drivers |
+| 3 | Run 6 CACC: >= 80% to p = 0.5, <= 25% from 0.8; ACC still >= 80% | 100% to 0.4, 90% at 0.5, 87% at 0.6, 50% at 0.7, 23% at 0.8, 3% at 1.0; ACC 100% at every share | yes |
+| 4 | Demand 2,700: congestion falls 0.1-0.2 later | 77% at 0.5, 70% at 0.6, 47% at 0.7, 33% at 0.8, 10% at 1.0 | yes |
+| 5 | Stops per queued vehicle with CACC ~4 | 3.8-4.6 for p <= 0.7; 0.8-2.3 at p >= 0.8 (few congested runs: the queue crawls); ACC 4.4 -> 7.4; mid-report design 6-8 at p >= 0.8 | yes (fewer at high p) |
+| 6 | V2V loss 10-30%: within 10 points; 50%: worse at p = 0.5; 100% loss / 0.5 s latency = ACC | loss 10/30%: 70/77% (p = 0.5), 3/3% (p = 1); 50%: 77%, 10%; 100% and 0.5 s: 100% congested; latency 0.2-0.3 s: 73%, 7% | yes |
+| 7 | ALINEA ~13%; humans 95 -> ~30%, delay -20-30%; 50% CACC little change; D2-lost keeps most gain | target 13% chosen on tuning seeds; 97 -> 33%, delay 10.1 -> 7.6 (-25%); with 50% CACC 70 -> 17%, 8.2 -> 4.1 veh h; D2 lost 37%, 9.0 veh h, 1.8 ramp vehicles unserved | mostly; metering still helps a lot with 50% CACC |
+| 8 | Re-check 1 s lowers p = 0 congestion strongly; b_safe,max = 9 -> ~40% | re-check 1.0 s: 57% (p = 0), 23% (0.5), 0% (1); 0.5 s: no change; b_safe,max 9: 37%, 67%, 0% | yes (re-check effect smaller than mid-report's 95 -> 5%) |
+| 9 | No collision; min gap ~1 m with CAVs; braking 9 m/s^2 at merges | no collision in any run; min gap 0.8-1.0 m with CAVs (human 1.8 m); hardest braking 9 m/s^2 in every setting with merges | yes |
+| 10 | Ablation: fallback 1.0 s near mid-report design (within 15 points of 37% at p = 0.5); no feedforward >= 10 points worse, more stops | fallback 1.0 s: 60% (p = 0.5), 13% (0.7); no feedforward: 87%, 87%, 40% at p = 1, stops 6-9 | partly: feedforward matters far more than the fallback gap |
+
+Platoon (lead-vehicle disturbance, speed drop of the 10th follower / leader's): human 0.70 (strong braking 0.73), ACC 1.98
+(1.69), CACC 1.00 (1.05), CACC 30% loss 1.04, 0.3 s latency 1.32, 0.5 s latency 1.67, mid-report design 0.85. No collision.
+
+Interpretation. CACC removes congestion only at high shares, later than its steady-state capacity suggests, because
+(a) a CAV behind a human driver falls back to ACC (1.1 s gap, string unstable), so at p = 0.5 half the CAVs amplify
+merge disturbances, and (b) at t = 0.6 s the Ploeg law is only at the edge of string stability. Communication is the
+key: the same law without feedforward is far worse, and ACC alone is worse than human drivers. Ramp metering and CACC
+add up. The mid-report design overstated the CAV benefit (it assumed CAVs behind humans drive like humans and used
+the well-damped IDM).

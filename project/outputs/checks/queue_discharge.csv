@@ -1,0 +1,4 @@
+time_gap_s,capacity_vph,queue_discharge_vph,drop_pct
+1.0,2519,2285,9.3
+1.2,2191,2032,7.3
+0.6,3619,2854,21.1
