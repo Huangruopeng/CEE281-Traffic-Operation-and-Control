@@ -156,7 +156,7 @@ class FreewaySimulation:
         self.controller = self.cav_cfg.get("controller", "cacc")   # "cacc", "acc" or "idm_short_gap"
         # mid-report CAV ("idm_short_gap"): a CAV behind a CAV uses the same IDM with a shorter time gap
         self.cav_follow_cfg = dict(human_cfg, desired_time_gap_s=float(cav_cfg["idm_short_gap_s"]))
-        # V2V: per sender, the messages in transit or received: (delivery time, send time, speed, acceleration)
+        # V2V: per sender, the messages in transit or received: (delivery time, send time, speed, command)
         self.messages: dict[str, deque] = {}
         self.message_rng = random.Random(int(sim_cfg["seed"]) * 7919 + 17)
         self.next_message_s = 0.0
@@ -234,14 +234,14 @@ class FreewaySimulation:
         return self.human_cfg
 
     def _message(self, vehicle: Vehicle, leader: Vehicle | None) -> float | None:
-        """Acceleration of the CAV ahead from its newest received V2V message, or None (no CAV ahead, nothing
-        received, or the newest message is older than the timeout)."""
+        """Acceleration command of the CAV ahead from its newest received V2V message, or None (no CAV ahead,
+        nothing received, or the newest message is older than the timeout)."""
         if self.controller != "cacc" or leader is None or not leader.cav or leader.source == "virtual":
             return None
         newest = None
-        for delivered, sent, _, accel in self.messages.get(leader.vehicle_id, ()):
+        for delivered, sent, _, command in self.messages.get(leader.vehicle_id, ()):
             if delivered <= self.time_s + 1e-9:
-                newest = (sent, accel)
+                newest = (sent, command)
         if newest is None or self.time_s - newest[0] > float(self.cav_cfg["message_timeout_s"]) + 1e-9:
             return None
         return newest[1]
@@ -255,12 +255,12 @@ class FreewaySimulation:
             return idm_acceleration(vehicle, leader, self._desired_speed(vehicle.x), cfg, length), mode
         gap = None if leader is None else leader.x - vehicle.x - length
         v_lead = None if leader is None else leader.v
-        return cav_command(vehicle.v, vehicle.a, gap, v_lead, self._message(vehicle, leader), self.cav_cfg,
-                           self.human_cfg, self._desired_speed(vehicle.x))
+        return cav_command(vehicle.v, vehicle.a, vehicle.u, gap, v_lead, self._message(vehicle, leader), self.cav_cfg,
+                           self.human_cfg, self._desired_speed(vehicle.x), float(self.cfg["dt_s"]))
 
     def _broadcast(self) -> None:
-        """Every CAV sends its speed and acceleration once per message period; each message is lost with the
-        configured probability and otherwise arrives after the latency."""
+        """Every CAV sends its speed and acceleration command once per message period; each message is lost with
+        the configured probability and otherwise arrives after the latency."""
         if self.controller != "cacc" or self.time_s + 1e-9 < self.next_message_s:
             return
         self.next_message_s += float(self.cav_cfg["message_period_s"])
@@ -271,7 +271,7 @@ class FreewaySimulation:
                 continue
             box = self.messages.setdefault(v.vehicle_id, deque())
             if self.message_rng.random() >= loss:
-                box.append((self.time_s + latency, self.time_s, v.v, v.a))
+                box.append((self.time_s + latency, self.time_s, v.v, v.u))
             while box and box[0][1] < self.time_s - keep:
                 box.popleft()
 

@@ -49,18 +49,18 @@ class CoreTests(unittest.TestCase):
         self.assertNotEqual(sim._follow_accel(follower, slot)[1], "CACC")   # the merge slot sends no messages
 
     def test_cav_equilibrium_gap(self):
-        """At the CACC gap s0 + t v with equal speeds and no acceleration the gap command is zero."""
+        """At the CACC gap s0 + t v with equal speeds and no acceleration the gap command stays zero."""
         p = self.config["cav"]
         v = 20.0
         gap = p["standstill_gap_m"] + p["cacc_time_gap_s"] * v
-        u, mode = cav_command(v, 0.0, gap, v, 0.0, p, self.idm, self.v0)
+        u, mode = cav_command(v, 0.0, 0.0, gap, v, 0.0, p, self.idm, self.v0, 0.1)
         self.assertEqual(mode, "CACC")
         self.assertAlmostEqual(u, 0.0, places=9)
 
     def test_cav_envelope_brakes_inside_s0(self):
         """Closer than s0 and closing, the safety envelope brakes harder than the automation limit."""
         p = self.config["cav"]
-        u, mode = cav_command(5.0, 0.0, 1.0, 4.0, None, p, self.idm, self.v0)
+        u, mode = cav_command(5.0, 0.0, 0.0, 1.0, 4.0, None, p, self.idm, self.v0, 0.1)
         self.assertEqual(mode, "collision avoidance")
         self.assertLess(u, -p["max_decel_mps2"])
 

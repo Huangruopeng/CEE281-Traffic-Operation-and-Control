@@ -7,8 +7,8 @@ Seed sets: evaluation seeds 281-310 (30 per point); tuning seeds 311-330 (used o
 1. **CAV controller.** The mid-report CAV was the IDM with a 0.6 s time gap behind a CAV. The course guide says a
    generic change in car-following parameters is not enough, and asks for a control law with measured inputs, update
    interval, bounds, fallback, the communicated states, handling of late or lost messages, and a command-to-motion
-   response. New controller (`src/cavsim/cav.py`): constant-time-gap gap control with the feedback gains of
-   Ploeg et al. (2011), plus the acceleration of the CAV ahead received over V2V as feedforward (CACC, t = 0.6 s).
+   response. New controller (`src/cavsim/cav.py`): the CACC law of Ploeg et al. (2011), constant-time-gap gap
+   control plus the command of the CAV ahead received over V2V as feedforward (CACC, t = 0.6 s; see item 5).
    Without a valid message (vehicle ahead is human, or the newest message is older than 0.3 s) the same law runs
    without feedforward at t = 1.1 s (ACC, the fallback). Commands are limited to [-3.5, +2.0] m/s^2; a safety envelope
    (the IDM with T = 0) can brake harder, up to the 9 m/s^2 cap; the vehicle follows the command with a 0.1 s lag.
@@ -35,6 +35,17 @@ Seed sets: evaluation seeds 281-310 (30 per point); tuning seeds 311-330 (used o
    (queue moves to the ramp). No cheap variant raised the discharge without starving the ramp; fixing it needs an
    acceleration lane with lane changes. We keep the rule, report the drop as a limitation and the 9 m/s^2 variant
    and the gap re-check interval as uncertainty tests.
+
+5. **Controller refined after the source check (2026-11-27, about 17:20 PST, before any final result was looked
+   at).** A full batch had been run with the simplified law u = k_p e + k_d e' + a_l; its outputs were overwritten
+   unread. The reading of Ploeg et al. (2011) showed their law is the filter t du/dt + u = k_p e + k_d e' + u_l
+   (eq. 7; k_p = 0.2, k_d = 0.7; vehicle lag 0.1 s; feedforward = the command u_l of the vehicle ahead, not its
+   measured acceleration), and that with 150 ms message delay it is string stable only for t >= 0.67 s; without the
+   feedforward (ACC) only for t >= 3.16 s. We now use exactly this law (anti-windup: the applied command is the
+   filter state) and send the command over V2V. Platoon check (normal braking): CACC amplification 1.00 at the
+   10th follower, 1.05 with strong braking, i.e. at the edge of string stability, as Ploeg's analysis predicts for
+   t = 0.6 s; ACC 1.98. Smoke test (20 seeds): CACC congested 95/70/20/0% at p = 0.2/0.5/0.8/1.0, ACC 95/100/100/100%.
+   Prediction 5 (stops) is therefore uncertain: the feedforward no longer damps waves, it only keeps them from growing.
 
 ## 2. Predictions, written before the final runs
 
