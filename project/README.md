@@ -40,6 +40,7 @@ up to an hour on a laptop; all use 30 random seeds, 281-310, unless stated):
 | `python run_v2v_degradation.py` | `outputs/v2v_degradation/`: message loss 0-100% and latency 0.1-0.5 s at 50% and 100% CAVs |
 | `python run_ablation.py` | `outputs/ablation/`: CACC without feedforward; ACC fallback at 1.0 s |
 | `python run_sensitivity.py` | `outputs/sensitivity/`: merge-model uncertainty (gap re-check interval, merge braking limit) |
+| `python make_demo_video.py` | `outputs/demo/demo_seed281.mp4`: presentation demo, seed 281 with human drivers, 70% CACC and 100% ACC side by side (needs ffmpeg) |
 | `python run_tmc.py` | `outputs/tmc/`: ALINEA target chosen on seeds 311-330, then no meter / fixed 600, 900 / ALINEA, 0% and 50% CAVs, D2 lost, demand 2,700 |
 | `python make_report_figures.py` | `outputs/figures/`: the figures of the report |
 | `python make_report_tables.py` | `outputs/tables/`: the LaTeX rows of the report tables |
