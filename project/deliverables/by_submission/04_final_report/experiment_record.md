@@ -103,3 +103,20 @@ merge disturbances, and (b) at t = 0.6 s the Ploeg law is only at the edge of st
 key: the same law without feedforward is far worse, and ACC alone is worse than human drivers. Ramp metering and CACC
 add up. The mid-report design overstated the CAV benefit (it assumed CAVs behind humans drive like humans and used
 the well-damped IDM).
+
+## 4. Post-hoc finding and a held-out check (prediction written 2026-11-27 22:04 PT, before running)
+
+Finding (after the runs above, so not a prediction). Plotted against demand / steady-state capacity D / C(p), the three
+CACC cases (nominal, demand 2,700, human T = 1.2 s) are half congested at the same ratio, 0.89-0.90 (interpolated
+between shares); the mid-report design at 0.96; human drivers between 0.96 (Run 5, 0%) and 1.03 (Run 4, 97%); ACC is
+100% congested even at 0.95 (p = 1). The order is the order of the platoon amplification (ACC 1.98 > CACC 1.00 >
+mid-report 0.85 > human 0.70): the more a stream amplifies disturbances, the further below capacity it breaks down.
+Rule fitted on these runs: CACC traffic is half congested when C(p) = D / 0.9.
+
+11. **Held-out check of the rule (new demands, not used to fit it; script run_dc_check.py).** CACC design, T = 1.0 s,
+    30 seeds (281-310), p = 0-1.
+    (a) Demand 2,800 veh/h as mainline 2,100 + ramp 700: C(p) = 2,800 / 0.9 = 3,111 at p = 0.72, so half the runs
+        congested at p = 0.72 (between 0.65 and 0.80), and at most about 25% at p = 0.9.
+    (b) Demand 2,800 veh/h as mainline 1,900 + ramp 900: the rule uses only total demand, so it again says p = 0.72.
+        More ramp vehicles mean more merges per minute, so if merge disturbances set the margin, congestion falls later
+        than in (a); we expect p(50%) between 0.72 and 0.85.
