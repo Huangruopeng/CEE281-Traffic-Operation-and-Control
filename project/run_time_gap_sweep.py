@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Human drivers only: desired time gap T x ramp demand, six runs x 20 seeds.
+"""Human drivers only: desired time gap T x ramp demand, six runs x 30 seeds.
 
 Question (Intermediate 1/2): under what desired time gap and ramp demand does the on-ramp merge become congested?
 Predictions were recorded before the first runs in deliverables/by_submission/01_intermediate_1/experiment_record.md.
@@ -19,7 +19,8 @@ from cavsim.metrics import ROOT, load_config, mean_ci, run_case, share_ci, summa
 
 OUT = ROOT / "outputs" / "time_gap_sweep"
 RUNS = [(1, 0.8, 200.0), (2, 0.8, 700.0), (3, 1.0, 200.0), (4, 1.0, 700.0), (5, 1.2, 200.0), (6, 1.2, 700.0)]
-SEEDS = list(range(281, 301))
+SEEDS = list(range(281, 311))           # 30 evaluation seeds
+TUNING_SEEDS = list(range(311, 331))    # 20 other seeds, used only to choose the ALINEA target occupancy
 
 
 def one_run(args: tuple) -> dict:
@@ -37,11 +38,12 @@ def seed_means(table: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
         row.update(seeds=len(g), demand_over_capacity_pct=g.demand_over_capacity_pct.iloc[0],
                    congested_share=share, congested_share_low=low, congested_share_high=high)
         for col in ("waiting_at_10min_veh", "total_delay_veh_h", "merge_discharge_vph", "stops_per_queued_vehicle",
-                    "wave_speed_kmh", "max_ramp_queue_veh"):
+                    "wave_speed_kmh", "max_ramp_queue_veh", "throughput_vph", "ramp_overflow_veh", "cacc_time_share"):
             m, h = mean_ci(g[col] if col not in ("merge_discharge_vph", "stops_per_queued_vehicle", "wave_speed_kmh")
                            else g.loc[g.congested, col])
             row[col], row[col + "_ci"] = m, h
         row.update(overlap_steps=int(g.overlap_steps.sum()), minimum_gap_m=g.minimum_gap_m.min(),
+                   hardest_braking_mps2=g.hardest_braking_mps2.min(), collision_avoidance_s=g.collision_avoidance_s.mean(),
                    conservation_ok=bool(g.conservation_ok.all()))
         rows.append(row)
     return pd.DataFrame(rows)

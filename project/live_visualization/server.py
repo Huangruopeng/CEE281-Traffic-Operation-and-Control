@@ -58,7 +58,7 @@ def build_case(config: dict, case: dict) -> tuple[FreewaySimulation, dict]:
     if lost_s is not None:
         scenario["detector_failure_from_s"] = lost_s
     cap = capacity_vph(dict(config["human_idm"], desired_time_gap_s=T), s["vehicle_length_m"], s["free_speed_mps"], p,
-                       config["cav"]["desired_time_gap_s"])
+                       config["cav"])
     demand = scenario["mainline_demand_vph"] + ramp
     info = {"run": int(case["run"]), "T": T, "mainline_vph": scenario["mainline_demand_vph"], "ramp_vph": ramp,
             "penetration": p, "capacity_vph": round(cap), "demand_pct": round(100 * demand / cap), "seed": int(case["seed"]),

@@ -1,0 +1,65 @@
+# Final report: experiment record
+
+Seed sets: evaluation seeds 281-310 (30 per point); tuning seeds 311-330 (used only to choose the ALINEA target).
+
+## 1. Design changes since the mid-report (and why)
+
+1. **CAV controller.** The mid-report CAV was the IDM with a 0.6 s time gap behind a CAV. The course guide says a
+   generic change in car-following parameters is not enough, and asks for a control law with measured inputs, update
+   interval, bounds, fallback, the communicated states, handling of late or lost messages, and a command-to-motion
+   response. New controller (`src/cavsim/cav.py`): constant-time-gap gap control with the feedback gains of
+   Ploeg et al. (2011), plus the acceleration of the CAV ahead received over V2V as feedforward (CACC, t = 0.6 s).
+   Without a valid message (vehicle ahead is human, or the newest message is older than 0.3 s) the same law runs
+   without feedforward at t = 1.1 s (ACC, the fallback). Commands are limited to [-3.5, +2.0] m/s^2; a safety envelope
+   (the IDM with T = 0) can brake harder, up to the 9 m/s^2 cap; the vehicle follows the command with a 0.1 s lag.
+   The mid-report design is kept as `controller = "idm_short_gap"` and reproduces the mid-report numbers exactly.
+2. **Debugging of the controller (before any reported run).** (a) Without feedforward, a CACC car closed in on a
+   braking leader because its gap error was still positive (crash at t = 101.7 s, 100% CAVs, seed 281). (b) A
+   kinematic collision-avoidance rule let cars creep into the vehicle ahead at low speed. (c) The merge check read
+   the CAV command after the 9 m/s^2 cap, so it accepted merges that needed far more braking. Fixes: feedforward;
+   the IDM-with-T=0 envelope; the merge check reads the uncapped command (as for human drivers).
+   A smoke test after the fixes (20 seeds, Run 4 demand, CAV share 0.2/0.5/0.8/1.0, CACC and ACC) showed no
+   collision; its numbers were seen before the predictions below (congested share CACC 100/60/10/0%, ACC
+   100/100/95/100%), so predictions 1-2 below are not blind for those points. The platoon test (human, ACC, CACC,
+   CACC with 30% loss, 0.5 s latency, mid-report design) was also run during debugging.
+3. **Queue definition.** "Waiting" now also counts vehicles waiting at the road entry (mainline boundary queue),
+   which happens only when the queue reaches the entry: queued = upstream of the merge and slower than 40 km/h, or
+   waiting at the entry or in the ramp storage.
+4. **Merge rule kept as in the mid-report.** We measured the capacity drop it causes: a congested merge passes
+   1,490-1,590 veh/h (37% below the 2,519 veh/h capacity), while IDM queue discharge with no merge is 2,285 veh/h
+   (9% below; `T = 1.0 s`), 2,032 (T = 1.2 s) and 2,854 (T = 0.6 s). So the merge itself causes most of the drop.
+   Variants tried on 20 seeds (Run 4, p = 0/0.5/1.0, scripts in the session scratchpad): merge braking limit at rest
+   9 m/s^2 (congested 40/15/0%, ramp queue up to 16), a yielding car that slows instead of stopping (discharge
+   1,894-2,009 veh/h but 3-8 ramp vehicles per run overflow the storage), a "ghost" yield gap behind the car ahead
+   (discharge 1,986 but ramp overflow 6.2), acceleration-lane insertion over 200 m (no change), gentle insertion
+   (queue moves to the ramp). No cheap variant raised the discharge without starving the ramp; fixing it needs an
+   acceleration lane with lane changes. We keep the rule, report the drop as a limitation and the 9 m/s^2 variant
+   and the gap re-check interval as uncertainty tests.
+
+## 2. Predictions, written before the final runs
+
+1. **CACC share sweep, Run 4 (T = 1.0 s).** Capacity (zero gap error in steady state) reaches the 2,600 veh/h
+   demand at p = 0.3-0.4. Congested share >= 80% up to p = 0.3, about 50% at p = 0.5, <= 10% from p = 0.8.
+2. **ACC (no V2V).** Capacity stays at 2,514-2,602 veh/h for p <= 0.9 and ACC amplifies braking waves (platoon
+   test), so the merge stays congested in >= 90% of runs at every share: ACC alone does not help.
+3. **Run 6 (T = 1.2 s), CACC.** Capacity reaches 2,600 at p = 0.5-0.6; congested share >= 80% up to p = 0.5,
+   <= 25% from p = 0.8. ACC: capacity grows a little (1.1 s < 1.2 s) but waves grow, so still >= 80% congested.
+4. **Changed demand, mainline 2,000 veh/h (2,700 total, 107%), CACC.** Capacity reaches 2,700 at p = 0.45-0.5;
+   congestion falls about 0.1-0.2 in p later than in Run 4.
+5. **Stops per queued vehicle (congested runs).** With CACC about as many as with human drivers (about 4), not
+   6-8 as with the mid-report design, because the feedforward damps waves.
+6. **Degraded V2V (p = 0.5 and 1.0).** Loss 10% and 30%: congested share within 10 points of no loss (the 0.3 s
+   timeout keeps most CACC time). Loss 50%: CACC time share falls by a third or more, congestion rises at p = 0.5.
+   Loss 100% and latency 0.5 s (all messages too old): the same as the ACC design. Latency 0.2-0.3 s: small change
+   in congestion, platoon amplification rises toward 1.
+7. **Ramp metering.** Tuned ALINEA target about 13% (tuning seeds). Human drivers: congested share falls from about
+   95% to about 30% and total delay by 20-30%, with ramp waiting instead; 50% CACC: metering changes little.
+   D2 lost at 5 min: the fixed-rate fallback keeps most of the gain.
+8. **Merge-model uncertainty (CACC design).** Gap re-check every 1 s lowers the congested share at p = 0 strongly
+   (mid-report: 95 -> 5%) and raises the ramp queue; at p = 1 nothing changes (no congestion). Merge braking limit at
+   rest 9 m/s^2: congested share at p = 0 falls to about 40% (exploration above) with a longer ramp queue.
+9. **Safety.** No collision in any run; smallest gap about 1 m with CAVs (the envelope keeps s0 = 2 m except in
+   brief transients); hardest braking 9 m/s^2 (merges), as with human drivers.
+
+## 3. Results
+(added after the runs)

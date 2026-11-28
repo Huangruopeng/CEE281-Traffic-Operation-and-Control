@@ -28,7 +28,21 @@
     "accel_exponent": 4.0
   },
   "cav": {
-    "desired_time_gap_s": 0.6
+    "controller": "cacc",
+    "cacc_time_gap_s": 0.6,
+    "acc_time_gap_s": 1.1,
+    "standstill_gap_m": 2.0,
+    "gap_kp_per_s2": 0.2,
+    "gap_kd_per_s": 0.7,
+    "radar_range_m": 120.0,
+    "max_accel_mps2": 2.0,
+    "max_decel_mps2": 3.5,
+    "actuator_lag_s": 0.1,
+    "message_period_s": 0.1,
+    "message_latency_s": 0.1,
+    "message_loss_prob": 0.0,
+    "message_timeout_s": 0.3,
+    "idm_short_gap_s": 0.6
   },
   "ramp_meter": {
     "mode": "unmetered",

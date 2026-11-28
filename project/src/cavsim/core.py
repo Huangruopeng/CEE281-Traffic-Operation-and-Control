@@ -1,10 +1,10 @@
 """Microscopic simulator of a one-lane freeway with one on-ramp merge.
 
 Units: seconds, metres, metres/second, metres/second^2.
-Every driver follows the Intelligent Driver Model (IDM). A connected and automated vehicle (CAV) uses the
-shorter CAV time gap when the vehicle ahead is also a CAV, because it then receives that vehicle's state over
-vehicle-to-vehicle (V2V) communication (cooperative adaptive cruise control, CACC). Behind a human driver it
-keeps the human time gap.
+Every human driver follows the Intelligent Driver Model (IDM). A connected and automated vehicle (CAV) is driven by
+the controller in cav.py: cooperative adaptive cruise control (CACC) when the vehicle ahead is a CAV whose
+vehicle-to-vehicle (V2V) messages arrive, adaptive cruise control (ACC) otherwise. Two other CAV designs are kept for
+comparison: "acc" (no V2V at all) and "idm_short_gap" (the mid-report CAV: the IDM with a 0.6 s gap behind a CAV).
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ import random
 
 import numpy as np
 import pandas as pd
+
+from cavsim.cav import cav_command
 
 
 @dataclass
@@ -31,6 +33,8 @@ class Vehicle:
     spawn_time_s: float = 0.0
     accumulated_delay_s: float = 0.0
     min_gap_m: float = math.inf
+    u: float = 0.0           # CAV: acceleration command of the controller
+    mode: str = "human"      # CAV: controller mode in the last step
 
 
 @dataclass
@@ -148,8 +152,16 @@ class FreewaySimulation:
     ):
         self.cfg = dict(sim_cfg)
         self.human_cfg = dict(human_cfg)
-        # A CAV behind a CAV: same IDM, shorter time gap.
-        self.cav_follow_cfg = dict(human_cfg, desired_time_gap_s=float(cav_cfg["desired_time_gap_s"]))
+        self.cav_cfg = dict(cav_cfg)
+        self.controller = self.cav_cfg.get("controller", "cacc")   # "cacc", "acc" or "idm_short_gap"
+        # mid-report CAV ("idm_short_gap"): a CAV behind a CAV uses the same IDM with a shorter time gap
+        self.cav_follow_cfg = dict(human_cfg, desired_time_gap_s=float(cav_cfg["idm_short_gap_s"]))
+        # V2V: per sender, the messages in transit or received: (delivery time, send time, speed, acceleration)
+        self.messages: dict[str, deque] = {}
+        self.message_rng = random.Random(int(sim_cfg["seed"]) * 7919 + 17)
+        self.next_message_s = 0.0
+        self.mode_time_s: dict[str, float] = {}
+        self.next_merge_try_s = 0.0       # a rejected ramp vehicle checks the gap again after merge_recheck_s
         self.scenario = dict(scenario)
         self.meter_cfg = dict(meter_cfg, mode=self.scenario.get("meter_mode", meter_cfg["mode"]))
         self.time_s = 0.0
@@ -216,10 +228,52 @@ class FreewaySimulation:
         return Vehicle(f"veh_{idx:04d}", x, v, 0.0, source, self._is_cav(idx), entry_time, spawn_time_s=self.time_s)
 
     def _idm_cfg(self, vehicle: Vehicle, leader: Vehicle | None) -> dict[str, float]:
-        """CACC (short CAV time gap) only when both the vehicle and its leader are CAVs."""
-        if vehicle.cav and leader is not None and leader.cav:
+        """IDM parameters: the human ones, or the short gap of the mid-report CAV design behind a CAV."""
+        if self.controller == "idm_short_gap" and vehicle.cav and leader is not None and leader.cav:
             return self.cav_follow_cfg
         return self.human_cfg
+
+    def _message(self, vehicle: Vehicle, leader: Vehicle | None) -> float | None:
+        """Acceleration of the CAV ahead from its newest received V2V message, or None (no CAV ahead, nothing
+        received, or the newest message is older than the timeout)."""
+        if self.controller != "cacc" or leader is None or not leader.cav or leader.source == "virtual":
+            return None
+        newest = None
+        for delivered, sent, _, accel in self.messages.get(leader.vehicle_id, ()):
+            if delivered <= self.time_s + 1e-9:
+                newest = (sent, accel)
+        if newest is None or self.time_s - newest[0] > float(self.cav_cfg["message_timeout_s"]) + 1e-9:
+            return None
+        return newest[1]
+
+    def _follow_accel(self, vehicle: Vehicle, leader: Vehicle | None) -> tuple[float, str]:
+        """Desired acceleration of a vehicle behind its leader (None = free road) and the mode that produced it."""
+        length = float(self.cfg["vehicle_length_m"])
+        if not vehicle.cav or self.controller == "idm_short_gap":
+            cfg = self._idm_cfg(vehicle, leader)
+            mode = "human" if not vehicle.cav else ("IDM short gap" if cfg is self.cav_follow_cfg else "IDM human gap")
+            return idm_acceleration(vehicle, leader, self._desired_speed(vehicle.x), cfg, length), mode
+        gap = None if leader is None else leader.x - vehicle.x - length
+        v_lead = None if leader is None else leader.v
+        return cav_command(vehicle.v, vehicle.a, gap, v_lead, self._message(vehicle, leader), self.cav_cfg,
+                           self.human_cfg, self._desired_speed(vehicle.x))
+
+    def _broadcast(self) -> None:
+        """Every CAV sends its speed and acceleration once per message period; each message is lost with the
+        configured probability and otherwise arrives after the latency."""
+        if self.controller != "cacc" or self.time_s + 1e-9 < self.next_message_s:
+            return
+        self.next_message_s += float(self.cav_cfg["message_period_s"])
+        latency, loss = float(self.cav_cfg["message_latency_s"]), float(self.cav_cfg["message_loss_prob"])
+        keep = float(self.cav_cfg["message_timeout_s"]) + latency + 1.0
+        for v in self.vehicles:
+            if not v.cav:
+                continue
+            box = self.messages.setdefault(v.vehicle_id, deque())
+            if self.message_rng.random() >= loss:
+                box.append((self.time_s + latency, self.time_s, v.v, v.a))
+            while box and box[0][1] < self.time_s - keep:
+                box.popleft()
 
     def _desired_speed(self, x: float) -> float:
         return float(self.cfg["free_speed_mps"])
@@ -241,14 +295,12 @@ class FreewaySimulation:
         if ahead is not None:
             if ahead.x - x - length < s0:
                 return False
-            a = idm_acceleration(candidate, ahead, self._desired_speed(x), self._idm_cfg(candidate, ahead), length)
-            if a < -b_limit(v):
+            if self._follow_accel(candidate, ahead)[0] < -b_limit(v):
                 return False
         if behind is not None:
             if x - behind.x - length < s0:
                 return False
-            a = idm_acceleration(behind, candidate, self._desired_speed(behind.x), self._idm_cfg(behind, candidate), length)
-            if a < -b_limit(behind.v):
+            if self._follow_accel(behind, candidate)[0] < -b_limit(behind.v):
                 return False
         return True
 
@@ -274,7 +326,7 @@ class FreewaySimulation:
                 arrival = self.mainline_queue.popleft()
                 self.vehicles.append(self._new_vehicle(0.0, v_in, "mainline", arrival))
 
-        if self.ramp_queue and self.meter.release_due(self.time_s):
+        if self.ramp_queue and self.time_s + 1e-9 >= self.next_merge_try_s and self.meter.release_due(self.time_s):
             # Ramp merge at the point x = ramp_position at the speed of its new leader (capped below), if the
             # new follower need not brake harder than the speed-dependent merge limit. The merge is the bottleneck.
             x = float(self.cfg["ramp_position_m"])
@@ -287,9 +339,10 @@ class FreewaySimulation:
                 self.vehicles.append(self._new_vehicle(x, merge_v, "ramp", arrival))
                 self.zipper_ramp_turn = False
             else:
-                # Failed gap acceptance does not consume the release: the vehicle checks again at the next step,
-                # as without a meter, so that metered and unmetered runs use the same gap acceptance.
+                # Failed gap acceptance does not consume the release: the vehicle checks again after the same
+                # re-check interval with and without a meter, so that both use the same gap acceptance.
                 self.meter.next_release_s = self.time_s
+                self.next_merge_try_s = self.time_s + float(self.cfg.get("merge_recheck_s", 0.0))
 
     def _zipper_leader(self, vehicle: Vehicle, leader: Vehicle | None) -> Vehicle | None:
         """Zipper merge in slow traffic. If a ramp vehicle is waiting, it is the ramp's turn, and the first
@@ -322,11 +375,17 @@ class FreewaySimulation:
         dt = float(self.cfg["dt_s"])
         length = float(self.cfg["vehicle_length_m"])
         leaders = self._leaders()
-        commands = [idm_acceleration(v, leader, self._desired_speed(v.x), self._idm_cfg(v, leader), length)
-                    for v, leader in zip(self.vehicles, leaders)]
+        commands = [self._follow_accel(v, leader) for v, leader in zip(self.vehicles, leaders)]
         x_merge = float(self.cfg["ramp_position_m"])
-        for vehicle, cmd in zip(self.vehicles, commands):
-            a_new = max(cmd, -float(self.cfg["max_braking_mps2"]))  # IDM, within physical braking
+        lag = min(dt / float(self.cav_cfg["actuator_lag_s"]), 1.0)
+        for vehicle, (cmd, mode) in zip(self.vehicles, commands):
+            vehicle.mode = mode
+            if vehicle.cav and self.controller != "idm_short_gap":
+                # the vehicle follows the command with a first-order lag (powertrain and brakes)
+                vehicle.u = cmd
+                cmd = vehicle.a + lag * (cmd - vehicle.a)
+                self.mode_time_s[mode] = self.mode_time_s.get(mode, 0.0) + dt
+            a_new = max(cmd, -float(self.cfg["max_braking_mps2"]))  # within physical braking
             if vehicle.v + a_new * dt < 0.0:
                 # It would roll backwards within the step: it stops instead.
                 x_new = vehicle.x - vehicle.v * vehicle.v / (2.0 * a_new)
@@ -406,6 +465,7 @@ class FreewaySimulation:
         for detector in self.detectors:
             detector.sample_occupancy(self.vehicles, float(self.cfg["vehicle_length_m"]), dt)
         self._log_state()
+        self._broadcast()
         self._advance()
         self.total_boundary_delay_s += (len(self.mainline_queue) + len(self.ramp_queue)) * dt
         self.time_s = round(self.time_s + dt, 10)
@@ -417,7 +477,7 @@ class FreewaySimulation:
         vehicles = []
         for index, vehicle in enumerate(ordered):
             leader = ordered[index + 1] if index + 1 < len(ordered) else None
-            cacc = self._idm_cfg(vehicle, leader) is self.cav_follow_cfg
+            cacc = vehicle.mode in ("CACC", "IDM short gap")
             vehicles.append({
                 "vehicle_id": vehicle.vehicle_id,
                 "x_m": round(vehicle.x, 3),
@@ -427,7 +487,7 @@ class FreewaySimulation:
                 "source": vehicle.source,
                 "age_since_spawn_s": round(max(0.0, self.time_s - vehicle.spawn_time_s), 3),
                 "controller": "cav" if vehicle.cav else "human",
-                "control_state": "CACC (short gap)" if cacc else "IDM (human gap)",
+                "control_state": vehicle.mode,
                 "message_valid": cacc,
                 "hard_braking": vehicle.a < -3.0,
             })
@@ -498,6 +558,7 @@ class FreewaySimulation:
             "minimum_gap_m": self.global_min_gap_m,
             "overlap_steps": self.overlap_steps,
             "hardest_braking_mps2": self.hardest_braking_mps2,
+            "cav_mode_time_s": dict(self.mode_time_s),
         }
 
     def tables(self) -> dict[str, pd.DataFrame]:

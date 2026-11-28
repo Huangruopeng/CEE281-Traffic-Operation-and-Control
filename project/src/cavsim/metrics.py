@@ -24,10 +24,18 @@ def load_config() -> dict:
 
 def run_case(config: dict, *, T: float | None = None, ramp: float | None = None, penetration: float | None = None,
              seed: int | None = None, meter_mode: str | None = None, detector_failure_s: float | None = None,
-             dt: float | None = None) -> tuple[dict, dict, dict]:
-    """One simulation of the base scenario with the given changes. Returns (metric, tables, config used)."""
+             dt: float | None = None, mainline: float | None = None, controller: str | None = None,
+             cav: dict | None = None, sim: dict | None = None, sim_class=None) -> tuple[dict, dict, dict]:
+    """One simulation of the base scenario with the given changes. Returns (metric, tables, config used).
+    cav / sim: other CAV-controller / simulation settings to override (e.g. message loss, gap re-check)."""
     cfg = copy.deepcopy(config)
     scenario = cfg["base_scenario"]
+    if mainline is not None:
+        scenario["mainline_demand_vph"] = mainline
+    if controller is not None:
+        cfg["cav"]["controller"] = controller
+    cfg["cav"].update(cav or {})
+    cfg["simulation"].update(sim or {})
     if T is not None:
         cfg["human_idm"]["desired_time_gap_s"] = T
     if ramp is not None:
@@ -42,9 +50,9 @@ def run_case(config: dict, *, T: float | None = None, ramp: float | None = None,
         scenario["detector_failure_from_s"] = detector_failure_s
     if dt is not None:
         cfg["simulation"]["dt_s"] = dt
-    sim = FreewaySimulation(cfg["simulation"], cfg["human_idm"], cfg["cav"], cfg["ramp_meter"], scenario)
-    metric = sim.run()
-    return metric, sim.tables(), cfg
+    model = (sim_class or FreewaySimulation)(cfg["simulation"], cfg["human_idm"], cfg["cav"], cfg["ramp_meter"], scenario)
+    metric = model.run()
+    return metric, model.tables(), cfg
 
 
 def equilibrium_spacing_m(v: np.ndarray, idm: dict, length_m: float, v0: float) -> np.ndarray:
@@ -52,14 +60,24 @@ def equilibrium_spacing_m(v: np.ndarray, idm: dict, length_m: float, v0: float) 
     return (idm["minimum_gap_m"] + v * idm["desired_time_gap_s"]) / np.sqrt(1 - (v / v0) ** idm["accel_exponent"]) + length_m
 
 
-def capacity_vph(idm: dict, length_m: float, v0: float, penetration: float = 0.0, cav_gap_s: float | None = None) -> float:
-    """Lane capacity = max over v of 3600 v / (mean spacing). With CAV share p in random order, a fraction p^2 of
-    vehicles are CAVs following CAVs and use the CAV time gap; all others use the human time gap."""
+def capacity_vph(idm: dict, length_m: float, v0: float, penetration: float = 0.0, cav: dict | None = None) -> float:
+    """Lane capacity = max over v of 3600 v / (mean spacing), with CAVs in random order (share p).
+    Followers: a human (share 1 - p) keeps the IDM equilibrium spacing; a CAV behind a human (p(1 - p)) keeps the
+    ACC gap s0 + t_acc v; a CAV behind a CAV (p^2) keeps the CACC gap s0 + t_cacc v (zero gap error). Design "acc":
+    every CAV keeps the ACC gap. Design "idm_short_gap" (mid-report): the IDM with the short gap behind a CAV."""
     v = np.linspace(0.01, v0 - 0.01, 20000)
-    spacing = equilibrium_spacing_m(v, idm, length_m, v0)
-    if penetration > 0:
-        cav = equilibrium_spacing_m(v, dict(idm, desired_time_gap_s=cav_gap_s), length_m, v0)
-        spacing = (1 - penetration ** 2) * spacing + penetration ** 2 * cav
+    human = equilibrium_spacing_m(v, idm, length_m, v0)
+    p = penetration
+    if p <= 0 or cav is None:
+        return float((3600 * v / human).max())
+    design = cav.get("controller", "cacc")
+    if design == "idm_short_gap":
+        short = equilibrium_spacing_m(v, dict(idm, desired_time_gap_s=cav["idm_short_gap_s"]), length_m, v0)
+        spacing = (1 - p ** 2) * human + p ** 2 * short
+    else:
+        acc = cav["standstill_gap_m"] + cav["acc_time_gap_s"] * v + length_m
+        cacc = cav["standstill_gap_m"] + cav["cacc_time_gap_s"] * v + length_m
+        spacing = (1 - p) * human + (p * acc if design == "acc" else p * (1 - p) * acc + p * p * cacc)
     return float((3600 * v / spacing).max())
 
 
@@ -151,9 +169,13 @@ def summarize(cfg: dict, metric: dict, tables: dict) -> dict:
     stops, wave = stop_and_go(traj, x_merge, d1["from_s"], d1["to_s"]) if d1["congested"] else (0.0, float("nan"))
     at10 = traj[(traj.time_s == s["demand_end_s"]) & (traj.position_m < x_merge) & (traj.speed_mps < SLOW_MPS)]
     ramp10 = int(queues.loc[queues.time_s == s["demand_end_s"], "ramp_queue_veh"].iloc[0])
+    entry10 = int(queues.loc[queues.time_s == s["demand_end_s"], "mainline_boundary_queue_veh"].iloc[0])
     d2 = obs[(obs.sensor_id == "D2") & (obs.interval_start_s >= d1["from_s"]) & (obs.interval_end_s <= d1["to_s"])]
-    cap = capacity_vph(cfg["human_idm"], s["vehicle_length_m"], s["free_speed_mps"], scenario["penetration"],
-                       cfg["cav"]["desired_time_gap_s"])
+    cap = capacity_vph(cfg["human_idm"], s["vehicle_length_m"], s["free_speed_mps"], scenario["penetration"], cfg["cav"])
+    crossings = tables["crossings"]
+    d2_demand = crossings[(crossings.sensor_id == "D2") & (crossings.time_s <= s["demand_end_s"] + 1e-9)]
+    modes = metric.get("cav_mode_time_s", {})
+    cav_time = sum(modes.values())
     demand = scenario["mainline_demand_vph"] + scenario["ramp_demand_vph"]
     return {
         "seed": s["seed"], "T_s": cfg["human_idm"]["desired_time_gap_s"], "ramp_vph": scenario["ramp_demand_vph"],
@@ -162,7 +184,9 @@ def summarize(cfg: dict, metric: dict, tables: dict) -> dict:
         "congested": d1["congested"], "d1_slow_intervals": d1["slow_intervals"],
         "congested_from_s": d1["from_s"], "congested_to_s": d1["to_s"],
         "zone_congested_s": zone_congested_spell_s(traj, x_merge, s["log_interval_s"]),
-        "waiting_at_10min_veh": len(at10) + ramp10, "mainline_queued_at_10min": len(at10), "ramp_queue_at_10min": ramp10,
+        # queued = upstream of the merge and slower than 40 km/h, or waiting at the road entry or in the ramp storage
+        "waiting_at_10min_veh": len(at10) + entry10 + ramp10, "mainline_queued_at_10min": len(at10) + entry10,
+        "ramp_queue_at_10min": ramp10,
         "max_ramp_queue_veh": int(queues.ramp_queue_veh.max()), "ramp_overflow_veh": metric["ramp_overflow_vehicles"],
         "merge_discharge_vph": float(d2["count"].mean() * 3600 / s["detector_interval_s"]) if len(d2) else float("nan"),
         "stops_per_queued_vehicle": stops, "wave_speed_kmh": wave,
@@ -171,10 +195,14 @@ def summarize(cfg: dict, metric: dict, tables: dict) -> dict:
         "conservation_ok": metric["generated_vehicles"] == metric["exited_vehicles"] + metric["unfinished_vehicles"],
         "overlap_steps": metric["overlap_steps"], "minimum_gap_m": metric["minimum_gap_m"],
         "hardest_braking_mps2": metric["hardest_braking_mps2"],
+        "throughput_vph": len(d2_demand) * 3600 / s["demand_end_s"],     # vehicles past D2 while vehicles arrive
+        "controller": cfg["cav"].get("controller", "cacc"),
+        "cacc_time_share": modes.get("CACC", 0.0) / cav_time if cav_time else float("nan"),
+        "collision_avoidance_s": modes.get("collision avoidance", 0.0),
     }
 
 
-T_975 = {4: 2.776, 9: 2.262, 19: 2.093, 29: 2.045}   # Student t, 97.5% quantile, by degrees of freedom
+T_975 = {4: 2.776, 9: 2.262, 19: 2.093, 29: 2.045}   # (19 and 29 used: 20 or 30 seeds)   # Student t, 97.5% quantile, by degrees of freedom
 
 
 def mean_ci(values) -> tuple[float, float]:
