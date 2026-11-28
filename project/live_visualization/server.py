@@ -33,7 +33,8 @@ METERS = {  # id: (label, mode, fixed rate [veh/h], ALINEA target occupancy [%],
     "alinea13_lost": ("ALINEA 13%, D2 lost at 5 min", "alinea", 600.0, 13.0, 300.0),
 }
 CAV_SHARES = [round(0.1 * k, 1) for k in range(11)]
-SEEDS = list(range(281, 301))
+DESIGNS = {"cacc": "CACC (with V2V)", "acc": "ACC (no V2V)", "idm_short_gap": "Mid-report CAV (IDM, 0.6 s)"}
+SEEDS = list(range(281, 311))
 SLOW_KMH = 40.0
 SAMPLE_S = 2.0
 
@@ -41,45 +42,48 @@ SAMPLE_S = 2.0
 def options() -> dict:
     return {"runs": [{"id": n, "T": T, "ramp": ramp} for n, (T, ramp) in RUNS.items()],
             "meters": [{"id": k, "label": v[0]} for k, v in METERS.items()],
+            "designs": [{"id": k, "label": v} for k, v in DESIGNS.items()],
             "cav_shares": CAV_SHARES, "seeds": SEEDS}
 
 
 def build_case(config: dict, case: dict) -> tuple[FreewaySimulation, dict]:
-    """A simulation for one choice of run (time gap x ramp demand), CAV share, ramp meter and seed."""
+    """A simulation for one choice of run (time gap x ramp demand), CAV share, CAV design, ramp meter and seed."""
     from cavsim.metrics import capacity_vph
 
     T, ramp = RUNS[int(case["run"])]
     p = float(case["penetration"])
     label, mode, rate, target, lost_s = METERS[case["meter"]]
+    design = case.get("design", "cacc")
+    cav = dict(config["cav"], controller=design)
     s = dict(config["simulation"], seed=int(case["seed"]))
     meter_cfg = dict(config["ramp_meter"], fixed_rate_vph=rate, target_occupancy_pct=target)
-    scenario = dict(config["base_scenario"], scenario_id=f"run{case['run']}_p{p}_{case['meter']}_s{case['seed']}",
+    scenario = dict(config["base_scenario"], scenario_id=f"run{case['run']}_p{p}_{design}_{case['meter']}_s{case['seed']}",
                     ramp_demand_vph=ramp, penetration=p, meter_mode=mode)
     if lost_s is not None:
         scenario["detector_failure_from_s"] = lost_s
-    cap = capacity_vph(dict(config["human_idm"], desired_time_gap_s=T), s["vehicle_length_m"], s["free_speed_mps"], p,
-                       config["cav"])
+    cap = capacity_vph(dict(config["human_idm"], desired_time_gap_s=T), s["vehicle_length_m"], s["free_speed_mps"], p, cav)
     demand = scenario["mainline_demand_vph"] + ramp
     info = {"run": int(case["run"]), "T": T, "mainline_vph": scenario["mainline_demand_vph"], "ramp_vph": ramp,
-            "penetration": p, "capacity_vph": round(cap), "demand_pct": round(100 * demand / cap), "seed": int(case["seed"]),
+            "penetration": p, "design": design, "design_label": DESIGNS[design], "capacity_vph": round(cap), "demand_pct": round(100 * demand / cap), "seed": int(case["seed"]),
             "meter": case["meter"], "meter_label": label, "meter_mode": mode, "target_pct": target,
             "fixed_rate_vph": rate, "d2_lost_from_s": lost_s}
-    sim = FreewaySimulation(s, dict(config["human_idm"], desired_time_gap_s=T), config["cav"], meter_cfg, scenario)
+    sim = FreewaySimulation(s, dict(config["human_idm"], desired_time_gap_s=T), cav, meter_cfg, scenario)
     return sim, info
 
 
 class SimulationSession:
     def __init__(self, config: dict):
         self.config = config
-        self.case = {"run": 4, "penetration": 0.0, "meter": "none", "seed": 281}  # Run 4 = the demand of our question
+        self.case = {"run": 4, "penetration": 0.0, "design": "cacc", "meter": "none", "seed": 281}  # Run 4 = our demand
         self.speed = 1.0
         self.lock = threading.RLock()
         self.reset()
 
     def reset(self, case: dict | None = None) -> None:
         if case:
-            new = dict(self.case, **{k: case[k] for k in ("run", "penetration", "meter", "seed") if k in case})
+            new = dict(self.case, **{k: case[k] for k in ("run", "penetration", "design", "meter", "seed") if k in case})
             if int(new["run"]) not in RUNS or new["meter"] not in METERS or int(new["seed"]) not in SEEDS \
+                    or new["design"] not in DESIGNS \
                     or not 0.0 <= float(new["penetration"]) <= 1.0:
                 raise ValueError(f"Unknown case: {case}")
             self.case = new

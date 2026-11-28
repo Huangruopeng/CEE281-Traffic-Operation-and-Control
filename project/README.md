@@ -68,7 +68,8 @@ for means, Wilson for shares).
 python run_live.py --port 8781
 ```
 
-Then open <http://127.0.0.1:8781>. Choose any run (Runs 1-6: time gap x ramp demand), CAV share (0-100%), ramp meter
+Then open <http://127.0.0.1:8781>. Choose any run (Runs 1-6: time gap x ramp demand), CAV share (0-100%), CAV design
+(CACC with V2V, ACC without V2V, or the mid-report CAV), ramp meter
 (none, fixed 600/900 veh/h, ALINEA 17/15/13%, ALINEA 13% with D2 lost at 5 min) and seed. The side panel shows
 the D1 congestion rule and what the TMC observes and decides every 30 s; the vehicle inspector shows each CAV's
 controller mode (CACC, ACC, cruise, collision avoidance). The live view runs the same `FreewaySimulation.step()` as

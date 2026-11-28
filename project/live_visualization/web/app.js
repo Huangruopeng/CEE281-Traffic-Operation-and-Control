@@ -2,7 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  run: $("runSelect"), cav: $("cavSelect"), meter: $("meterSelect"), seed: $("seedSelect"), speed: $("speedSelect"), play: $("playBtn"), playIcon: $("playIcon"),
+  run: $("runSelect"), cav: $("cavSelect"), design: $("designSelect"), meter: $("meterSelect"), seed: $("seedSelect"), speed: $("speedSelect"), play: $("playBtn"), playIcon: $("playIcon"),
   playLabel: $("playLabel"), reset: $("resetBtn"), step: $("stepBtn"), record: $("recordBtn"),
   timeline: $("timeline"), timelineCurrent: $("timelineCurrent"), timelineEnd: $("timelineEnd"), live: $("liveBtn"),
   road: $("roadCanvas"), speedChart: $("speedChart"), meterChart: $("meterChart"), queueChart: $("queueChart"), tip: $("hoverTip"),
@@ -381,7 +381,7 @@ function updateInspector() {
   $("inspectorAccel").textContent = `${vehicle.acceleration_mps2 >= 0 ? "+" : ""}${fmt(vehicle.acceleration_mps2, 2)} m/s²`;
   $("inspectorGap").textContent = vehicle.gap_m === null ? "open road" : `${fmt(vehicle.gap_m, 1)} m`;
   $("inspectorState").textContent = vehicle.control_state;
-  $("inspectorMessage").textContent = vehicle.controller !== "cav" ? "not used" : vehicle.message_valid ? "from the CAV ahead" : "none (vehicle ahead is not a CAV)";
+  $("inspectorMessage").textContent = vehicle.controller !== "cav" ? "not used" : vehicle.message_valid ? "valid, from the CAV ahead (CACC)" : "none: ACC (no V2V, or the vehicle ahead is not a CAV)";
 }
 
 function renderDetectors() {
@@ -405,6 +405,7 @@ function renderScenarioDetails() {
   const c = state.case;
   rows($("scenarioDetails"), [
     ["Run", `Run ${c.run}`], ["Human time gap T", `${c.T.toFixed(1)} s`], ["CAV share", `${Math.round(100 * c.penetration)}%`],
+    ["CAV design", c.design_label],
     ["Capacity (with this CAV share)", `${c.capacity_vph.toLocaleString()} veh/h`],
     ["Demand", `${c.mainline_vph.toLocaleString()} + ${c.ramp_vph} veh/h`], ["Demand / capacity", `${c.demand_pct}%`],
     ["Ramp meter", c.meter_label], ["Seed", String(c.seed)],
@@ -449,7 +450,7 @@ function renderState(nextState) {
   const lastSample = state.samples[state.samples.length - 1];
   $("chartQueueNow").textContent = lastSample ? `${lastSample.mainline} + ${lastSample.ramp} veh` : "0 veh";
   const sc = state.session.case;
-  for (const [el, value] of [[els.run, sc.run], [els.cav, sc.penetration], [els.meter, sc.meter], [els.seed, sc.seed]]) {
+  for (const [el, value] of [[els.run, sc.run], [els.cav, sc.penetration], [els.design, sc.design], [els.meter, sc.meter], [els.seed, sc.seed]]) {
     if (document.activeElement !== el) el.value = String(value);
   }
   renderScenarioDetails(); renderSystems(); renderDetectors(); updateInspector(); drawRoad(); updateCharts();
@@ -530,12 +531,12 @@ els.centerMerge.addEventListener("click", centerCameraOnMerge);
 
 els.play.addEventListener("click", () => sendControl(state?.session.playing ? "pause" : "play"));
 function chosenCase() {
-  return { run: Number(els.run.value), penetration: Number(els.cav.value), meter: els.meter.value, seed: Number(els.seed.value) };
+  return { run: Number(els.run.value), penetration: Number(els.cav.value), design: els.design.value, meter: els.meter.value, seed: Number(els.seed.value) };
 }
 els.reset.addEventListener("click", () => { selectedVehicleId = null; sendControl("reset", { case: chosenCase() }); });
 els.step.addEventListener("click", () => sendControl("step"));
 els.speed.addEventListener("change", () => sendControl("speed", { value: Number(els.speed.value) }));
-for (const el of [els.run, els.cav, els.meter, els.seed]) {
+for (const el of [els.run, els.cav, els.design, els.meter, els.seed]) {
   el.addEventListener("change", () => { selectedVehicleId = null; sendControl("reset", { case: chosenCase() }); el.blur(); });
 }
 els.timeline.addEventListener("input", () => { timelineDragging = true; els.timelineCurrent.textContent = formatTime(Number(els.timeline.value)); });
@@ -579,6 +580,7 @@ async function initialize() {
     const o = config.options;
     for (const r of o.runs) add(els.run, r.id, `Run ${r.id}: T = ${r.T} s, ramp ${r.ramp} veh/h`);
     for (const p of o.cav_shares) add(els.cav, p, `${Math.round(100 * p)}%`);
+    for (const d of o.designs) add(els.design, d.id, d.label);
     for (const m of o.meters) add(els.meter, m.id, m.label);
     for (const seed of o.seeds) add(els.seed, seed, String(seed));
     setConnected(true); await poll(); setInterval(poll, 100);

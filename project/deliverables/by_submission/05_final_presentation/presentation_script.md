@@ -1,0 +1,145 @@
+# Final presentation script (Group 8, Nov 30, 2026)
+
+Deck: https://claude.ai/artifact/AUR6uAovB4i4XLzCHzmxzW (main slides 1-14, backup B1-B11).
+
+Limit: 12 minutes sharp for two people, then 3 minutes of questions. The script below is about 10 min 40 s with
+the demo clicks (Ruopeng about 5 min 25 s, Seunghun about 5 min 15 s; spoken words: Ruopeng 647, Seunghun 686).
+Each student answers questions on the components they own (slide B11).
+
+| # | Slide | Speaker | Time |
+|---|---|---|---|
+| 1 | When Does an On-Ramp Merge Jam, and How Many Cooperative Automated Vehicles Prevent It? | Ruopeng | 10 s |
+| 2 | Merges jam when demand exceeds what one lane carries | Ruopeng | 50 s |
+| 3 | Question | Ruopeng | 45 s |
+| 4 | Human drivers and the merge rule | Seunghun | 50 s |
+| 5 | CAV controller: CACC with an ACC fallback | Seunghun | 80 s |
+| 6 | Basic TMC: ALINEA ramp meter | Ruopeng | 35 s |
+| 7 | Experiments and checks: 30 seeds per setting, about 4,800 runs | Ruopeng | 35 s |
+| 8 | About 60% CACC halves congestion | Seunghun | 45 s |
+| 9 | What it looks like (same arrivals, seed 281) | Seunghun | 25 s |
+| 10 | Why more than theory: braking waves | Seunghun | 65 s |
+| 11 | Changed demand and failures | Ruopeng | 40 s |
+| 12 | The ramp meter helps today and adds to CACC | Ruopeng | 35 s |
+| 13 | Live demo: same arrivals, three designs | Ruopeng | 75 s |
+| 14 | Conclusions | Seunghun | 50 s |
+
+---
+
+## 1. When Does an On-Ramp Merge Jam, and How Many Cooperative Automated Vehicles Prevent It? (Ruopeng, about 10 s)
+
+요지: 인사, 질문 한 줄.
+
+Hello, we are Group 8, Ruopeng Huang and Seunghun Oh. Our question is when an on-ramp merge jams, and how many cooperative automated vehicles it takes to prevent that.
+
+## 2. Merges jam when demand exceeds what one lane carries (Ruopeng, about 50 s)
+
+요지: 합류부는 수요가 한 차로 용량을 넘으면 막힌다. 사람 1초, CACC 0.6초(V2V), ACC 1.1초. 도로 그림 소개.
+
+Where an on-ramp joins a freeway, ramp and mainline cars must share one lane. When more cars arrive than that lane can carry, a queue forms and fills with stop-and-go waves. How much a lane carries depends mostly on the time gap to the car ahead: about one second for people. Cooperative adaptive cruise control, CACC, lets automated cars follow at 0.6 seconds, because the car ahead sends its state by vehicle-to-vehicle radio, V2V. Plain adaptive cruise control, ACC, has only a radar and keeps 1.1 seconds or more. We simulate this road: one lane, 2.5 kilometers, an on-ramp at 1.6 kilometers as the only bottleneck, and detectors D1 and D2.
+
+## 3. Question (Ruopeng, about 45 s)
+
+요지: 수요 2,600대는 사람 용량보다 3% 많음. 필요한 CACC 비율은? ACC는 도움이 되나? 정체 정의, 시드 30개, 사전 예측 31%.
+
+Cars arrive at random for 10 minutes: 1,900 per hour on the mainline and 700 from the ramp, 2,600 in total. That is 3 percent more than the 2,519 the lane carries with human drivers. So our question: what share of CACC cars keeps the merge from congesting, and does ACC without communication help at all? We call a run congested when the 30-second mean speed at D1 stays below 40 kilometers per hour for 2 minutes, and we run every setting with 30 random seeds. Before running, the steady-state capacity told us that about 31 percent CACC should be enough.
+
+## 4. Human drivers and the merge rule (Seunghun, about 50 s)
+
+요지: 사람은 IDM, 합류는 MOBIL 안전 기준, 시속 40km 이하면 지퍼. 사람만이면 97% 정체.
+
+Human drivers follow the Intelligent Driver Model with the textbook parameters. A driver accelerates toward 120 kilometers per hour and brakes when the gap is shorter than the desired gap, which grows with the 1-second time gap. A ramp car enters only if its new follower would not have to brake harder than the MOBIL safety limit. In a queue no gap is long enough, so below 40 kilometers per hour the two streams zip: one mainline car yields, one ramp car enters. With human drivers alone, 97 percent of runs congest at our demand, and the stop-and-go waves move backward at 15 to 17 kilometers per hour, as on real freeways.
+
+## 5. CAV controller: CACC with an ACC fallback (Seunghun, about 80 s)
+
+요지: 진짜 제어기: 레이더+V2V 입력, Ploeg 법칙, 메시지 없으면 ACC로 전환, ISO 한계, 안전 제한, 0.1초 반응 지연.
+
+Our CAV runs a real controller, not just a shorter gap. Its inputs are only what a car can know. The radar gives the gap and the speed of the car ahead; the car knows its own speed and acceleration. Over V2V it receives one number: the acceleration command of the CAV ahead, every 0.1 seconds, with 0.1 seconds of delay. The control law is the CACC of Ploeg and colleagues. It corrects the gap error and adds the command of the car ahead, so it brakes together with that car instead of after it. With a valid message the gap is 0.6 seconds. The fallback: if the car ahead is human, or the newest message is older than 0.3 seconds, the same law runs without that term at 1.1 seconds. That is ACC. Commands stay between minus 3.5 and plus 2 meters per second squared, the ISO limits for ACC. A safety envelope can brake harder, up to 9, if a gap would fall below 2 meters, and the car follows each command with a 0.1-second lag.
+
+## 6. Basic TMC: ALINEA ramp meter (Ruopeng, about 35 s)
+
+요지: 램프 미터 ALINEA: D2 점유율 입력, 240~900대/h, 저장 공간 초과 시 최대 방출, D2 끊기면 고정 600, 목표 13%는 별도 시드로 선택.
+
+Our basic TMC is a ramp meter. Every 30 seconds it reads the occupancy at D2 and adjusts the release rate with ALINEA, always between 240 and 900 vehicles per hour. When the ramp storage is almost full, it releases at the maximum rate. When D2 data are lost, it falls back to a fixed 600 vehicles per hour. We chose the target occupancy, 13 percent, on 20 separate seeds, so it is not tuned on the runs we report.
+
+## 7. Experiments and checks: 30 seeds per setting, about 4,800 runs (Ruopeng, about 35 s)
+
+요지: 약 4,800회, 설정마다 시드 30개. 시험 목록과 검증.
+
+We ran about 4,800 simulations, 30 seeds per setting: CAV shares from 0 to 100 percent for CACC, ACC and our mid-report design, plus a higher demand, lost or late messages, a lost detector, and a braking leader in front of 10 followers. The checks: no queue without ramp traffic, detector counts match a recount, every car is accounted for, the time step changes no result, and there is no collision in any run.
+
+## 8. About 60% CACC halves congestion (Seunghun, about 45 s)
+
+요지: 핵심 결과: CACC 60%에서 정체 절반, ACC는 효과 없음, 이론 31%보다 훨씬 많이 필요.
+
+This is the main result. Human drivers congest 97 percent of runs. With CACC, nothing changes up to 30 percent, then congestion falls: 70 percent of runs at half CAVs, 50 percent at 60 percent, 10 percent at 90 percent. ACC without V2V never helps; it stays near 100 percent and doubles the delay. The gray line is our mid-report CAV, the IDM with a short gap. It looked better because it let CAVs behind humans drive like humans. So with a realistic controller, about 60 percent CACC is needed to halve congestion, not the 31 percent that capacity theory says.
+
+## 9. What it looks like (same arrivals, seed 281) (Seunghun, about 25 s)
+
+요지: 시공간도: 사람만이면 정체, ACC면 더 나쁨, CACC 70%면 원활.
+
+Here is what that looks like for one seed. Each line is a car, red is slow, and the black line is the merge. Today the merge breaks down after 5 minutes and the queue grows to almost one kilometer. With all cars on ACC it is even worse. With 70 percent CACC the merge stays fluid.
+
+## 10. Why more than theory: braking waves (Seunghun, about 65 s)
+
+요지: 이유: 정체는 수요/용량 0.9에서 시작(이론은 1). 사람 뒤 CAV가 ACC로 돌아가 파동을 키우기 때문. 대열 시험 0.70 / 1.00 / 1.98.
+
+Why 60 and not 31 percent? On the left, we plot congestion against demand divided by the steady-state capacity of each traffic mix. Theory says a merge congests only above 1. Human drivers come close to that. But every CACC case, at both demands and with both kinds of human drivers, reaches half congestion at 0.9. So CACC traffic needs about 10 percent spare capacity. The reason is on the right: a leader brakes in front of 10 followers. Human drivers damp the wave, to 0.7 times. CACC passes it on unchanged. ACC doubles it. At 50 percent CAVs, a quarter of all car pairs are CAVs behind humans, driving as ACC, and they amplify every merge disturbance. This matches Ploeg's theory: 0.6 seconds is at the edge of string stability, and ACC would need more than 3 seconds. (We found the 0.9 pattern after the runs, as an analysis, not as a prediction.)
+
+## 11. Changed demand and failures (Ruopeng, about 40 s)
+
+요지: 수요 변경과 실패: 메시지 30% 손실은 괜찮음, 전부 끊기면 안전하지만 지체 두 배. D2 끊김은 대체 규칙으로 버팀.
+
+Next, changed demand and failures. At 2,700 vehicles per hour, CACC needs more cars: 77 percent of runs congest at half CAVs. Losing up to 30 percent of messages changes nothing, because the next message comes within 0.3 seconds. But if every message is lost or late, all CAVs fall back to ACC: no collision, but every run congests and delay is twice that of humans. When detector D2 fails, the ramp meter falls back to its fixed rate and keeps most of its benefit.
+
+## 12. The ramp meter helps today and adds to CACC (Ruopeng, about 35 s)
+
+요지: 램프 미터는 지금 효과 있음(97%에서 33%), CACC 50~60%만큼, CACC와 함께 쓰면 17%.
+
+The ramp meter works today. With human drivers only, ALINEA cuts congestion from 97 to 33 percent of runs and delay by a quarter, because the extra cars wait on the ramp instead of breaking down the merge. That is about as much as 50 to 60 percent CACC. And the two add up: with half CACC plus the meter, congestion falls to 17 percent and delay is 59 percent lower than today.
+
+## 13. Live demo: same arrivals, three designs (Ruopeng, about 75 s with the clicks)
+
+요지: 실시간 데모: 사람만 → CACC 70% → ACC 100%, 차 하나 클릭해서 모드 보여주기.
+
+Now the live demo, running the same code as the experiments. First, human drivers, seed 281. I jump to 7 minutes: D1 has been congested since about 5 minutes, and around 100 cars are waiting. Now I keep the same arrivals and switch to 70 percent CACC. The merge stays fluid, and the dashed lines show which CAVs receive messages from the car ahead. Last, all cars on ACC: the queue is even longer than with humans. If I click a car, the inspector shows its controller mode: CACC, ACC, cruise or collision avoidance.
+(Clicks: CAV share 0%, design CACC, seed 281, drag the timeline to 7:00. Then CAV share 70%, timeline 7:00. Then CAV share 100%, design ACC, timeline 7:00. Then click one car.)
+
+## 14. Conclusions (Seunghun, about 50 s)
+
+요지: 결론 세 가지와 한계(합류부 용량 감소 37%).
+
+To conclude. First, connection matters more than automation: without V2V, automated cars make this merge worse. Second, steady-state capacity is optimistic: CACC traffic needs about 10 percent spare capacity, so about 60 percent CACC halves congestion. Third, a ramp meter helps today and adds to CACC. Our main limitation is the merge itself: it is a single point, so a jammed merge passes only about 1,550 vehicles per hour, a capacity drop of 37 percent, while the Highway Capacity Manual expects about 7 percent. So delays in jammed runs are overstated. Thank you; we are happy to take questions.
+
+---
+
+## Demo clicks (Ruopeng)
+
+1. Before the talk: `python run_live.py --port 8781`, open http://127.0.0.1:8781, speed 10x, run 4, seed 281.
+2. CAV share 0%, design CACC, meter none. Drag the timeline to 7:00. Point at D1 (congested) and the waiting count.
+3. CAV share 70% (same seed). Timeline to 7:00. Point at the dashed V2V lines.
+4. CAV share 100%, design ACC. Timeline to 7:00. Point at the long queue.
+5. Click one car: the inspector shows the mode (CACC, ACC, cruise, collision avoidance).
+If the live view fails: show slide 9 (the same three cases as pictures) and say so.
+
+## Likely questions
+
+**Seunghun (vehicle model, merge rule, CAV controller, CAV experiments)**
+
+- Why is your CAV more than a parameter change? A control law (Ploeg et al. 2011) with radar inputs, one V2V input (the command of the CAV ahead), bounds (ISO 15622), a fallback to ACC when messages are missing or older than 0.3 s, a safety envelope and a 0.1 s command lag.
+- What does the CAV know? Gap and speed of the car ahead (radar), its own speed and acceleration, and the command of the CAV ahead over V2V. No other vehicle, no future positions.
+- Why 0.6 s and 1.1 s? 0.6 s: the CACC gap most drivers chose in field tests (Milanés 2014) and the course slide. 1.1 s: the shortest setting of production ACC (Shladover 2012).
+- Why is CACC only neutral (1.00) in the platoon? Ploeg finds this law string stable only for gaps of at least 0.67 s with a 150 ms delay; 0.6 s is at the edge. Without the feedforward it amplifies (ACC 1.98).
+- Why does it need 60% and not 31%? Capacity is a steady-state number; breakdown is about waves. CAVs behind humans run as ACC and amplify merge disturbances; all CACC cases congest from 0.9 of capacity (backup B8 for the capacity formula).
+- Why did the mid-report CAV look better? It used the human 1.0 s gap behind humans and the well-damped IDM (amplification 0.85).
+- Is braking up to 17 m/s² in the merge rule physical? It is a threshold on the IDM braking signal at low speed (MOBIL simulator); actual braking is capped at 9 m/s² and no run collides. Lowering it to 9 moves the queue to the ramp (B4).
+- What is wrong with the merge? A single merge point: a jammed merge passes about 1,550 veh/h (-37%) while the IDM alone loses 9% and the HCM expects 7%; the fixes we tried starved the ramp (B10).
+
+**Ruopeng (arrivals, detectors, ramp meter, experiments and checks, live view)**
+
+- How is congestion defined? D1, 150 m before the merge: 30-s mean speed below 40 km/h for 4 intervals (2 min) in a row. Queued: upstream of the merge and slower than 40 km/h, or waiting at the entry or on the ramp.
+- What does the ramp meter see? Only the D2 occupancy every 30 s (and the ramp queue count for the storage override). Bounds 240-900 veh/h; D2 lost -> fixed 600 veh/h (capacity minus mainline demand).
+- How was the 13% target chosen? On 20 separate seeds (311-330), 11-19% tested, lowest delay without ramp overflow; evaluated on seeds 281-310.
+- Why is ALINEA at 17% bad? 17% is the occupancy at capacity; D2 stays just below it before the breakdown, so the meter stays at the maximum rate (87% congested).
+- How do you know the simulator is right? No queue without ramp traffic, detector counts equal a recount, conservation, time step 0.05/0.1/0.2 s gives the same verdicts, no collision in about 4,800 runs (B7).
+- How uncertain are the numbers? 30 seeds; the congested share has a 95% interval of about ±15 points at middle shares; human-driver results depend on ramp-driver aggressiveness (re-check every 1 s: 97% -> 57%) (B4).
+- What happens when all V2V messages are lost? Every CAV falls back to ACC: safe (no collision) but every run congests and delay doubles (B5).
