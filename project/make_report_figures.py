@@ -41,8 +41,10 @@ def time_space(ax, traj, title, t_lim=(0, 15), x_lim=(0, 2.5), s=0.15):
 
 
 def capacity_figure() -> None:
+    """(a) Steady-state capacity C(p) (no runs needed). (b) The theory tested: congested runs vs demand / C(p)
+    (needs run_time_gap_sweep.py, run_cav_sweep.py and run_dc_check.py)."""
     p = np.linspace(0, 1, 101)
-    fig, ax = plt.subplots(figsize=(3.4, 2.5))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.0, 2.6))
     for design in ("cacc", "idm_short_gap", "acc"):
         label, color = DESIGN[design]
         for T, ls in ((1.0, "-"), (1.2, ":")):
@@ -53,8 +55,34 @@ def capacity_figure() -> None:
     ax.plot([], [], color="#222222", ls=":", lw=1.2, label="human T = 1.2 s")
     ax.axhline(DEMAND, color=GRAY, ls="--", lw=1, label="demand 2,600 veh/h")
     ax.set(xlabel="CAV share p [%]", ylabel="capacity C(p) [veh/h]", xlim=(0, 100), ylim=(2000, 4600))
-    ax.legend(fontsize=6.5, frameon=False, loc="upper left")
-    fig.tight_layout(); fig.savefig(OUT / "capacity_vs_cav_share.png"); plt.close(fig)
+    ax.legend(fontsize=7, frameon=False, loc="upper left")
+
+    m = pd.read_csv(ROOT / "outputs" / "cav_sweep" / "seed_means.csv")
+    h = pd.read_csv(ROOT / "outputs" / "dc_check" / "seed_means.csv")
+    t = pd.read_csv(ROOT / "outputs" / "time_gap_sweep" / "seed_means.csv")
+    bx.plot([0.55, 1.0, 1.0, 1.25], [0, 0, 100, 100], color="#222222", ls="--", lw=1, label="theory")
+    for design, T, main, label, color, ls in (("cacc", 1.0, 1900.0, "CACC, nominal", BLUE, "-"),
+                                              ("cacc", 1.0, 2000.0, "CACC, 2,700 veh/h", BLUE, "--"),
+                                              ("cacc", 1.2, 1900.0, "CACC, human 1.2 s", BLUE, ":"),
+                                              ("idm_short_gap", 1.0, 1900.0, "mid-report CAV", GRAY, "-"),
+                                              ("acc", 1.0, 1900.0, "ACC, no V2V", ORANGE, "-")):
+        g = m[(m.controller == design) & (m.T_s == T) & (m.mainline_vph == main)].sort_values("penetration")
+        bx.plot(g.demand_over_capacity_pct / 100, 100 * g.congested_share, color=color, ls=ls, lw=1.4, marker="o",
+                ms=2.2, label=label)
+    for (main, ramp), mk, label in (((2100.0, 700.0), "^", "held out: 2,100 + 700"),
+                                    ((1900.0, 900.0), "v", "held out: 1,900 + 900")):
+        g = h[(h.mainline_vph == main) & (h.ramp_vph == ramp)].sort_values("penetration")
+        bx.plot(g.demand_over_capacity_pct / 100, 100 * g.congested_share, color=PURPLE, ls="-", lw=1.0, marker=mk,
+                ms=3.2, label=label)
+    bx.scatter(t.demand_over_capacity_pct / 100, 100 * t.congested_share, color="#222222", marker="s", s=12, zorder=5,
+               label="humans, Runs 1-6")
+    bx.axvline(0.9, color=BLUE, lw=0.8, alpha=0.5)
+    bx.set(xlabel="demand / capacity C(p)", ylabel="runs congested at D1 [%]", xlim=(0.55, 1.22), ylim=(-3, 103))
+    bx.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.03))
+    for a, letter in ((ax, "a"), (bx, "b")):
+        a.set_title(f"({letter})", loc="left", fontsize=9)
+    fig.subplots_adjust(left=0.085, right=0.77, bottom=0.17, top=0.9, wspace=0.32)
+    fig.savefig(OUT / "capacity_theory_vs_runs.png"); plt.close(fig)
 
 
 def cav_sweep_figure() -> None:
@@ -118,11 +146,13 @@ def platoon_figure() -> None:
 
 
 def cav_time_space_figure() -> None:
-    cases = [(0.0, "cacc", "no CAVs"), (0.5, "acc", "50% ACC (no V2V)"), (0.5, "cacc", "50% CACC"),
-             (1.0, "cacc", "100% CACC")]   # all seed 281
+    # Seed 302: the one seed whose total delay is within 10 percentile points of the median of the 30 seeds in all
+    # four cases and whose verdict (congested or not) is the majority verdict in each (experiment_record.md, Sec. 4).
+    cases = [(0.0, "cacc", "no CAVs"), (1.0, "acc", "100% ACC (no V2V)"), (0.5, "cacc", "50% CACC"),
+             (0.7, "cacc", "70% CACC")]
     fig, axes = plt.subplots(1, 4, figsize=(7.0, 2.3), sharey=True)
     for ax, (p, design, title) in zip(axes, cases):
-        _, tables, _ = run_case(CFG, penetration=p, seed=281, controller=design)
+        _, tables, _ = run_case(CFG, penetration=p, seed=302, controller=design)
         sc = time_space(ax, tables["trajectories"], title)
         ax.title.set_fontsize(8)
         ax.set_xlabel("time [min]")

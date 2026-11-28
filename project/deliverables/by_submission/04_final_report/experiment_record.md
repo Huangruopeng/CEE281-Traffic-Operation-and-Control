@@ -120,3 +120,21 @@ Rule fitted on these runs: CACC traffic is half congested when C(p) = D / 0.9.
     (b) Demand 2,800 veh/h as mainline 1,900 + ramp 900: the rule uses only total demand, so it again says p = 0.72.
         More ramp vehicles mean more merges per minute, so if merge disturbances set the margin, congestion falls later
         than in (a); we expect p(50%) between 0.72 and 0.85.
+
+Result (outputs/dc_check/seed_means.csv, 30 seeds):
+
+| # | Prediction | Result | Matched? |
+|---|---|---|---|
+| 11a | 2,100 + 700: half congested at p = 0.72 (0.65-0.80); <= ~25% at p = 0.9 | 90% at p = 0.5, 83% at 0.6, 67% at 0.7, 43% at 0.8, 17% at 0.9, 3% at 1.0: half at p = 0.77 (D/C = 0.86) | yes, within the range, 0.05 later than the rule |
+| 11b | 1,900 + 900: half congested later than (a), p = 0.72-0.85 | 97% at 0.6, 83% at 0.7, 57% at 0.8, 30% at 0.9, 13% at 1.0: half at p = 0.83 (D/C = 0.82) | yes |
+
+So the rule C(p) = D / 0.9 is a little optimistic at higher demand: the margin below capacity grows with demand and with
+the ramp share (more merges, more disturbances), from 10% to about 18%. Capacity plus a 10-20% margin predicts the
+share for half congestion within about 0.1. In both held-out demands every run with ramp overflow is a congested run
+(at high p the few congested runs discharge slowly and the ramp storage fills); the same holds in the main CACC sweep
+(e.g. nominal p = 0.8-0.9: 2 overflowed ramp vehicles per run on average, up to 35 in one run).
+
+Time-space figure (Fig. 4) now uses seed 302 instead of seed 281: seed 281 at 50% CACC was not congested (delay 1.5 veh h)
+while 70% of runs are (median 8.1 veh h). Seed 302 is the only seed whose total delay is within 10 percentile points of
+the median in all four panels (no CAVs 9.8, 100% ACC 21.5, 50% CACC 5.0, 70% CACC 1.4 veh h) and whose verdict is the
+majority verdict in each.

@@ -36,6 +36,7 @@ up to an hour on a laptop; all use 30 random seeds, 281-310, unless stated):
 | `python run_platoon.py` | `outputs/platoon/`: lead-vehicle disturbance (string stability) for human, ACC, CACC, degraded V2V, mid-report design |
 | `python run_time_gap_sweep.py` | `outputs/time_gap_sweep/`: human drivers, time gap 0.8/1.0/1.2 s x ramp 200/700 veh/h (Runs 1-6) |
 | `python run_cav_sweep.py` | `outputs/cav_sweep/`: CAV share 0-100% for CACC, ACC and the mid-report design; human T = 1.2 s; demand 2,700 veh/h |
+| `python run_dc_check.py` | `outputs/dc_check/`: held-out check of the demand/capacity rule (CACC, demand 2,800 veh/h as 2,100 + 700 and 1,900 + 900) |
 | `python run_v2v_degradation.py` | `outputs/v2v_degradation/`: message loss 0-100% and latency 0.1-0.5 s at 50% and 100% CAVs |
 | `python run_ablation.py` | `outputs/ablation/`: CACC without feedforward; ACC fallback at 1.0 s |
 | `python run_sensitivity.py` | `outputs/sensitivity/`: merge-model uncertainty (gap re-check interval, merge braking limit) |
@@ -51,9 +52,9 @@ for means, Wilson for shares).
 | Report item | Source |
 |---|---|
 | Fig. 1 (road and merge rule) | drawing of the model, no simulation output |
-| Fig. 2 (capacity vs. CAV share) | `make_report_figures.py` -> `capacity_vs_cav_share.png` (no runs needed) |
+| Fig. 2 (capacity theory and its test) | `run_time_gap_sweep.py`, `run_cav_sweep.py`, `run_dc_check.py`, then `make_report_figures.py` -> `capacity_theory_vs_runs.png` (panel a needs no runs) |
 | Fig. 3 (CAV share results) | `run_cav_sweep.py`, then `make_report_figures.py` -> `cav_sweep_results.png` |
-| Fig. 4 (time-space diagrams) | `make_report_figures.py` -> `time_space_cav.png` (seed 281) |
+| Fig. 4 (time-space diagrams) | `make_report_figures.py` -> `time_space_cav.png` (seed 302: delay near the median of the 30 seeds in all four panels) |
 | Fig. 5 (lead-vehicle disturbance) | `run_platoon.py`, then `make_report_figures.py` -> `platoon_disturbance.png` |
 | Appendix figures (ramp metering) | `run_tmc.py`, then `make_report_figures.py` -> `tmc_results.png`, `tmc_trace.png` |
 | Table 1 (source-to-design) | `configs/scenarios.json`, `src/cavsim/cav.py`, `src/cavsim/core.py` |
