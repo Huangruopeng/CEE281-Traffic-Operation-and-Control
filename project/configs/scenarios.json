@@ -42,6 +42,7 @@
     "message_latency_s": 0.1,
     "message_loss_prob": 0.0,
     "message_timeout_s": 0.3,
+    "cacc_feedforward": true,
     "idm_short_gap_s": 0.6
   },
   "ramp_meter": {

@@ -72,5 +72,12 @@ Seed sets: evaluation seeds 281-310 (30 per point); tuning seeds 311-330 (used o
 9. **Safety.** No collision in any run; smallest gap about 1 m with CAVs (the envelope keeps s0 = 2 m except in
    brief transients); hardest braking 9 m/s^2 (merges), as with human drivers.
 
+10. **Ablation (added after the CAV share sweep, before running it).** The CAV share sweep showed our CACC needs a
+    larger share than the mid-report design (50% congested at p = 0.6 vs 0.5 -> 37%). Two design choices differ:
+    the ACC fallback behind a human driver (1.1 s, string unstable) and the feedforward. Prediction: with the fallback
+    at the human gap 1.0 s, the CACC curve moves close to the mid-report design (congested share at p = 0.5 within
+    15 points of 37%); without feedforward, congestion is higher than ours at p = 0.5-0.8 (by 10 points or more) and
+    queued vehicles stop more often.
+
 ## 3. Results
 (added after the runs)

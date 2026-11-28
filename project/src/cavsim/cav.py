@@ -58,7 +58,8 @@ def cav_command(v: float, a: float, u_prev: float, gap: float | None, v_lead: fl
     t_gap = float(p["cacc_time_gap_s"] if cooperative else p["acc_time_gap_s"])
     e = gap - float(p["standstill_gap_m"]) - t_gap * v
     e_dot = (v_lead - v) - t_gap * a
-    target = float(p["gap_kp_per_s2"]) * e + float(p["gap_kd_per_s"]) * e_dot + (u_lead_msg if cooperative else 0.0)
+    feedforward = u_lead_msg if cooperative and p.get("cacc_feedforward", True) else 0.0   # False: ablation only
+    target = float(p["gap_kp_per_s2"]) * e + float(p["gap_kd_per_s"]) * e_dot + feedforward
     u = u_prev + dt / t_gap * (target - u_prev)
     u = min(max(u, -float(p["max_decel_mps2"])), float(p["max_accel_mps2"]))
     if u <= u_env:
