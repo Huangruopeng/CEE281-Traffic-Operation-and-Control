@@ -111,7 +111,43 @@ def time_space() -> None:
     fig.savefig(OUT / "slide_timespace.png", bbox_inches="tight"); plt.close(fig)
 
 
+def cav_rows() -> None:
+    """Slide 5: a follower and its leader, top view, gaps to scale at 100 km/h: human (1.0 s), ACC (radar only,
+    1.1 s), CACC (radar + V2V, 0.6 s). One picture per row."""
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Polygon, Arc
+    v = 100 / 3.6
+    rows = [("human", GRAY, GRAY, 1.0), ("acc", ORANGE, GRAY, 1.1), ("cacc", BLUE, BLUE, 0.6)]
+    for name, col, lead_col, T in rows:
+        gap = 2.0 + T * v
+        fig = plt.figure(figsize=(8.2, 8.2 * 5.8 / 45), dpi=200)
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.set_xlim(-1, 44); ax.set_ylim(-1.6, 4.2); ax.set_aspect("equal"); ax.axis("off")
+        ax.add_patch(plt.Rectangle((-1, -1.45), 45, 2.9, color="#E9EDF1", lw=0, zorder=0))
+        for x0, c in ((0.0, col), (5.0 + gap, lead_col)):
+            ax.add_patch(FancyBboxPatch((x0, -0.9), 5.0, 1.8, boxstyle="round,pad=0,rounding_size=0.5", fc=c, ec="none",
+                                        zorder=3))
+            ax.add_patch(plt.Rectangle((x0 + 3.2, -0.65), 0.6, 1.3, color="white", alpha=0.75, lw=0, zorder=4))
+        if name != "human":   # radar beam from the follower's front
+            ax.add_patch(Polygon([(5.0, 0), (5.0 + gap, 1.25), (5.0 + gap, -1.25)], closed=True, fc=col, alpha=0.16,
+                                 ec="none", zorder=1))
+        ax.add_patch(FancyArrowPatch((5.3, 0), (4.7 + gap, 0), arrowstyle="<|-|>", mutation_scale=16, lw=1.8,
+                                     color=INK, zorder=2))
+        ax.text(5.0 + gap / 2, 0.22, f"{T:.1f} s", ha="center", va="bottom", fontsize=17, weight="bold", color=INK,
+                zorder=5)
+        if name == "cacc":    # V2V message from the leader back to the follower
+            lx = 6.5 + gap
+            for r in (0.8, 1.4, 2.0):
+                ax.add_patch(Arc((lx, 1.0), 2 * r, 2 * r, theta1=95, theta2=165, color=BLUE, lw=1.8, zorder=2))
+            ax.add_patch(FancyArrowPatch((lx - 1.6, 1.6), (2.5, 1.2), connectionstyle="arc3,rad=0.17",
+                                         arrowstyle="-|>", mutation_scale=16, lw=1.8, ls=(0, (4, 3)), color=BLUE,
+                                         zorder=2))
+            ax.text(lx + 1.2, 2.75, "V2V: \u201cbraking at 2 m/s\u00b2\u201d", ha="left", va="center", fontsize=13,
+                    color=BLUE, weight="bold")
+        fig.savefig(OUT / f"slide_cav_{name}.png", dpi=200, facecolor="#FAFAF7")
+        plt.close(fig)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    main_result(); theory_vs_experiment(); platoon(); time_space()
+    main_result(); theory_vs_experiment(); platoon(); time_space(); cav_rows()
     print("slide figures in", OUT)

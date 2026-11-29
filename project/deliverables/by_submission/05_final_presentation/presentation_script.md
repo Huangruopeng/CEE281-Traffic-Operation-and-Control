@@ -3,8 +3,8 @@
 Deck: https://claude.ai/artifact/AUR6uAovB4i4XLzCHzmxzW (main slides 1-14, backup B1-B11).
 
 Limit: 12 minutes sharp for two people, then 3 minutes of questions. The script below is about 11 min with
-the demo video (Ruopeng about 5 min 35 s including the 80 s demo, Seunghun about 5 min 30 s; spoken words: Ruopeng 694,
-Seunghun 714, at about 130 words per minute).
+the demo video (Ruopeng about 5 min 35 s including the 80 s demo, Seunghun about 5 min 35 s; spoken words: Ruopeng 694,
+Seunghun 722, at about 130 words per minute).
 Each student answers questions on the components they own (slide B11).
 
 | # | Slide | Speaker | Time |
@@ -13,7 +13,7 @@ Each student answers questions on the components they own (slide B11).
 | 2 | Merges jam when demand exceeds what one lane carries | Ruopeng | 50 s |
 | 3 | Question | Ruopeng | 45 s |
 | 4 | Human drivers and the merge rule | Seunghun | 50 s |
-| 5 | CAV controller: CACC with an ACC fallback | Seunghun | 80 s |
+| 5 | Two automated cars: one controller, with or without V2V | Seunghun | 80 s |
 | 6 | Basic TMC: ALINEA ramp meter | Ruopeng | 35 s |
 | 7 | Experiments and checks: 30 seeds per setting, about 4,800 runs | Ruopeng | 35 s |
 | 8 | About 60% CACC halves congestion | Seunghun | 45 s |
@@ -50,11 +50,11 @@ Cars arrive at random for 10 minutes: 1,900 per hour on the mainline and 700 fro
 
 Human drivers follow the Intelligent Driver Model with the textbook parameters. A driver accelerates toward 120 kilometers per hour and brakes when the gap is shorter than the desired gap, which grows with the 1-second time gap. A ramp car enters only if its new follower would not have to brake harder than the MOBIL safety limit. In a queue no gap is long enough, so below 40 kilometers per hour the two streams zip: one mainline car yields, one ramp car enters. With human drivers alone, 97 percent of runs congest at our demand, and the stop-and-go waves move backward at 15 to 17 kilometers per hour, as on real freeways.
 
-## 5. CAV controller: CACC with an ACC fallback (Seunghun, about 80 s)
+## 5. Two automated cars: one controller, with or without V2V (Seunghun, about 80 s)
 
-요지: 진짜 제어기: 레이더+V2V 입력, Ploeg 법칙, 메시지 없으면 ACC로 전환, ISO 한계, 안전 제한, 0.1초 반응 지연.
+요지: 그림 세 줄(실제 비율): 사람 1.0초, ACC(레이더만) 1.1초, CACC(레이더+V2V) 0.6초. 둘 다 같은 Ploeg 법칙이고 차이는 V2V로 받는 앞차 명령 한 항뿐. 메시지 없으면 ACC, ISO 한계, 비상 제동.
 
-Our CAV runs a real controller, not just a shorter gap. Its inputs are only what a car can know. The radar gives the gap and the speed of the car ahead; the car knows its own speed and acceleration. Over V2V it receives one number: the acceleration command of the CAV ahead, every 0.1 seconds, with 0.1 seconds of delay. The control law is the CACC of Ploeg and colleagues. It corrects the gap error and adds the command of the car ahead, so it brakes together with that car instead of after it. With a valid message the gap is 0.6 seconds. The fallback: if the car ahead is human, or the newest message is older than 0.3 seconds, the same law runs without that term at 1.1 seconds. That is ACC. Commands stay between minus 3.5 and plus 2 meters per second squared, the ISO limits for ACC. A safety envelope can brake harder, up to 9, if a gap would fall below 2 meters, and the car follows each command with a 0.1-second lag.
+Our automated car runs a real controller, not just a shorter gap. Compare the three rows. A human driver reacts to what they see and keeps about 1 second. ACC, the adaptive cruise control sold in cars today, has only a radar. It notices that the car ahead brakes only when the gap starts to shrink, so it must keep 1.1 seconds or more, longer than a human. CACC adds vehicle-to-vehicle radio: every 0.1 seconds the car ahead sends its acceleration command, so the follower brakes together with it and 0.6 seconds is safe. Both run the same control law from Ploeg and colleagues: it corrects the gap error, and the highlighted term, the command of the car ahead, exists only with V2V. If the car ahead is human, or the newest message is older than 0.3 seconds, that term drops out and the car runs as ACC. Commands stay between minus 3.5 and plus 2 meters per second squared, the ISO limits, with emergency braking if a gap would fall below 2 meters. Our mid-report CAV was only the human model with a shorter gap.
 
 ## 6. Basic TMC: ALINEA ramp meter (Ruopeng, about 35 s)
 
@@ -126,6 +126,7 @@ To conclude. First, connection matters more than automation: without V2V, automa
 
 - Why is your CAV more than a parameter change? A control law (Ploeg et al. 2011) with radar inputs, one V2V input (the command of the CAV ahead), bounds (ISO 15622), a fallback to ACC when messages are missing or older than 0.3 s, a safety envelope and a 0.1 s command lag.
 - What does the CAV know? Gap and speed of the car ahead (radar), its own speed and acceleration, and the command of the CAV ahead over V2V. No other vehicle, no future positions.
+- Why study ACC if it needs a longer gap than humans? It is what is on the road today, and it is the same car and controller as CACC without the V2V term, so it isolates the value of communication. It is also what a CACC car becomes behind a human or when messages fail. Production ACC is built for comfort, not capacity; field tests find it string unstable (Gunter et al. 2020), as our platoon test does (1.98).
 - Why 0.6 s and 1.1 s? 0.6 s: the CACC gap most drivers chose in field tests (Milanés 2014) and the course slide. 1.1 s: the shortest setting of production ACC (Shladover 2012).
 - Why is CACC only neutral (1.00) in the platoon? Ploeg finds this law string stable only for gaps of at least 0.67 s with a 150 ms delay; 0.6 s is at the edge. Without the feedforward it amplifies (ACC 1.98).
 - Why does it need 60% and not 31%? Capacity is a steady-state number; breakdown is about waves. CAVs behind humans run as ACC and amplify merge disturbances; all CACC cases congest from 0.9 of capacity (backup B8 for the capacity formula).
