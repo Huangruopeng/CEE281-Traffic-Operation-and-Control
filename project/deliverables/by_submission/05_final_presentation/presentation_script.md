@@ -2,9 +2,9 @@
 
 Deck: https://claude.ai/artifact/AUR6uAovB4i4XLzCHzmxzW (main slides 1-14, backup B1-B11).
 
-Limit: 12 minutes sharp for two people, then 3 minutes of questions. The script below is about 11 min 09 s with
-the demo video (Ruopeng about 5 min 37 s including the 75 s demo, Seunghun about 5 min 32 s; spoken words: Ruopeng 687,
-Seunghun 720, at about 130 words per minute).
+Limit: 12 minutes sharp for two people, then 3 minutes of questions. The script below is about 11 min 21 s with
+the demo video (Ruopeng about 5 min 40 s including the 75 s demo, Seunghun about 5 min 41 s; spoken words: Ruopeng 695,
+Seunghun 739, at about 130 words per minute).
 Each student answers questions on the components they own (slide B11).
 
 | # | Slide | Speaker | Time |
@@ -12,17 +12,17 @@ Each student answers questions on the components they own (slide B11).
 | 1 | When Does an On-Ramp Merge Jam, and How Many Cooperative Automated Vehicles Prevent It? | Ruopeng | 15 s |
 | 2 | Merges jam when demand exceeds what one lane carries | Ruopeng | 40 s |
 | 3 | Question | Ruopeng | 50 s |
-| 4 | Human drivers and the merge rule | Seunghun | 40 s |
-| 5 | Two automated cars: one controller, with or without V2V | Seunghun | 85 s |
+| 4 | Human drivers and the merge rule | Seunghun | 55 s |
+| 5 | Two automated cars: one controller, with or without V2V | Seunghun | 75 s |
 | 6 | Basic TMC: ALINEA ramp meter | Ruopeng | 40 s |
 | 7 | Experiments: four questions, 30 runs per setting | Ruopeng | 40 s |
 | 8 | About 60% CACC halves congestion | Seunghun | 55 s |
 | 9 | What it looks like (same arrivals, seed 281) | Seunghun | 30 s |
 | 10 | Why more than theory: braking waves | Seunghun | 80 s |
-| 11 | Changed demand and failures | Ruopeng | 45 s |
+| 11 | Changed demand and failures | Ruopeng | 50 s |
 | 12 | The ramp meter helps today and adds to CACC | Ruopeng | 30 s |
 | 13 | Demo: same arrivals, three designs | Ruopeng | 75 s |
-| 14 | Conclusions | Seunghun | 45 s |
+| 14 | Conclusions | Seunghun | 50 s |
 
 ---
 
@@ -36,81 +36,81 @@ Hello, we are Group 8, Ruopeng Huang and Seunghun Oh. Our question is when an on
 
 Key point: A merge jams when demand exceeds what one lane carries; the time gap between cars sets that amount.
 
-First, why merges jam. Where an on-ramp joins a freeway, ramp and mainline cars must share one lane. When more cars arrive than that lane can carry, a queue forms and fills with stop-and-go waves. How much it carries depends on the time gap each driver keeps, about 1 second for people. Automated cars that talk by radio, called CACC, follow at 0.6 seconds, and radar-only ACC at 1.1. The picture shows our road, with the on-ramp as the only bottleneck and detectors D1 before and D2 after the merge.
+Let me start with why on-ramp merges jam in the first place. Where an on-ramp joins a freeway, ramp and mainline cars must share one lane. When more cars arrive than that lane can carry, a queue forms and fills with stop-and-go waves. How much it carries depends on the time gap each driver keeps, about 1 second for people. Automated cars that talk by radio, called CACC, follow at 0.6 seconds, and radar-only ACC at 1.1. The picture shows our road, with detectors D1 before and D2 after the merge.
 
 ## 3. Question (Ruopeng, about 50 s)
 
 Key point: Demand is 3% above what human drivers can carry; the question, the congestion test, 30 runs per setting, and the 31% prediction.
 
-So here is our question. For 10 minutes, cars arrive at random, 1,900 per hour on the mainline and 700 from the ramp. That is 2,600 in total, 3 percent more than the lane can carry with human drivers. So our question is, what share of CACC cars keeps the merge from jamming? And does ACC without communication help at all? We call a run congested when the average speed at D1 stays below 40 kilometers per hour for 2 minutes. Before running, a standard capacity formula for mixed traffic said about 31 percent CACC should be enough. Seunghun will now explain our models.
+With that background, here is the question we set out to answer. For 10 minutes, cars arrive at random, 1,900 per hour on the mainline and 700 from the ramp. That is 2,600 in total, 3 percent more than the lane can carry with human drivers. So our question is, what share of CACC cars keeps the merge from jamming? And does ACC without communication help at all? We call a run congested when the average speed at D1 stays below 40 kilometers per hour for 2 minutes. Before running, a standard capacity formula for mixed traffic said about 31 percent CACC should be enough.
 
-## 4. Human drivers and the merge rule (Seunghun, about 40 s)
+## 4. Human drivers and the merge rule (Seunghun, about 55 s)
 
 Key point: Human driver model and merge rule; human drivers alone congest 97% of runs, with realistic waves.
 
-Thanks. Human drivers follow a standard car-following model, the Intelligent Driver Model, with textbook parameters. A driver accelerates toward 120 kilometers per hour and keeps about 1 second to the car ahead. A ramp car merges only if the car behind it would not have to brake harder than a safety limit. In a queue, the two streams take turns like a zipper. With human drivers alone, 97 percent of runs congest at our demand, and the stop-and-go waves move backward at 15 to 17 kilometers per hour, as on real freeways.
+I will walk you through our models, starting with the human drivers. They follow a standard car-following model, the Intelligent Driver Model, with textbook parameters. A driver accelerates toward 120 kilometers per hour and keeps about 1 second to the car ahead. The merge rule has two cases, split at 40 kilometers per hour. Above 40, a ramp car merges only if the car behind it would not have to brake harder than a safety limit. Below 40, when traffic is queued, the two streams take turns like a zipper. With human drivers alone, 97 percent of runs congest at our demand, and the stop-and-go waves move backward at about 16 kilometers per hour, as on real freeways.
 
-## 5. Two automated cars: one controller, with or without V2V (Seunghun, about 85 s)
+## 5. Two automated cars: one controller, with or without V2V (Seunghun, about 75 s)
 
 Key point: ACC and CACC run one controller; CACC adds the command of the car ahead over V2V, which lets it follow at 0.6 s.
 
-Next, the automated cars. Ours runs a real controller, not just a shorter gap. A human keeps about 1 second. ACC, the adaptive cruise control sold in cars today, has only a radar. It notices that the car ahead brakes only when the gap starts to shrink, so it must keep 1.1 seconds or more, longer than a human. CACC adds vehicle-to-vehicle radio, or V2V. Every 0.1 seconds the car ahead sends its acceleration command, so the follower brakes together with it, and 0.6 seconds is safe. Both automated cars run the same control law from Ploeg and colleagues. It corrects the gap error, which is the difference between the actual and the desired gap, and how fast that error changes. The highlighted term, the command of the car ahead, exists only with V2V. If the car ahead is human, or its newest message is older than 0.3 seconds, that term drops out and the car runs as ACC. Commands stay within the limits of the ACC standard, with emergency braking as a last resort. Ruopeng will now present the ramp meter.
+Next are the automated cars, the core of our design. Ours runs a real controller, not just a shorter gap. ACC, the adaptive cruise control sold in cars today, has only a radar. It notices braking ahead only when the gap shrinks, so it must keep 1.1 seconds or more. CACC adds vehicle-to-vehicle radio, or V2V. Every 0.1 seconds the car ahead sends its acceleration command, so the follower brakes together with it, and 0.6 seconds is safe. Both automated cars run the same control law from Ploeg and colleagues. It corrects the gap error, which is the difference between the actual and the desired gap, and how fast that error changes. The highlighted term, the command of the car ahead, exists only with V2V. If the car ahead is human, or its newest message is older than 0.3 seconds, that term drops out and the car runs as ACC. Commands stay within the limits of the ACC standard, with emergency braking as a last resort.
 
 ## 6. Basic TMC: ALINEA ramp meter (Ruopeng, about 40 s)
 
 Key point: The ramp meter: what it measures, its rule, its bounds, the storage limit and the fallback.
 
-Thanks. Our basic traffic management, the TMC, is a ramp meter, a signal that lets ramp cars in at a set rate. Every 30 seconds it reads how occupied detector D2 is and adjusts the rate with ALINEA, the standard feedback rule. It lets in more cars when D2 is below a target, fewer when above, between 240 and 900 per hour. If the ramp is almost full, it releases at the maximum. If D2 data are lost, it uses a fixed 600 per hour.
+Next is the second part of our design, the traffic management, or TMC. It is a ramp meter, a signal that lets ramp cars in at a set rate. Every 30 seconds it reads how occupied detector D2 is and adjusts the rate with ALINEA, the standard feedback rule. It lets in more cars when D2 is below a target, fewer when above, between 240 and 900 per hour. If the ramp is almost full, it releases at the maximum. If D2 data are lost, it uses a fixed 600 per hour.
 
 ## 7. Experiments: four questions, 30 runs per setting (Ruopeng, about 40 s)
 
 Key point: Four questions, and the slide that answers each.
 
-Here are our experiments. We ran about 4,800 simulations for four questions. First, how many CACC cars are needed? We vary the share of CACC, ACC and our mid-report CAV from 0 to 100 percent. Second, why more than theory? A leader brakes in front of 10 followers, and we watch the braking travel back. Third, what if things go wrong? More demand, lost messages, a lost detector. Fourth, does a ramp meter help? The simulator passes our checks, with no collision in any run. Seunghun will show the results.
+Before the results, here is an overview of our experiments. We ran about 4,800 simulations to answer four questions. First, how many CACC cars are needed? We vary the share of CACC, ACC and our mid-report CAV from 0 to 100 percent. Second, why more than theory? A leader brakes in front of 10 followers, and we watch the braking travel back. Third, what if things go wrong? More demand, lost messages, a lost detector. Fourth, does a ramp meter help? Each setting runs 30 times with different random arrivals.
 
 ## 8. About 60% CACC halves congestion (Seunghun, about 55 s)
 
 Key point: Main result: about 60% CACC halves congestion, twice the theory's 31%; ACC never helps.
 
-Thanks. This is the main result. It shows the share of runs that congest against the share of automated cars. Human drivers alone congest 97 percent of runs. With CACC, nothing changes up to 30 percent. Then congestion falls, to 70 percent of runs at half CAVs, 50 percent at 60 percent, and 10 percent at 90 percent. ACC without V2V never helps. It stays near 100 percent and raises the delay by 60 to 100 percent. The gray line is our mid-report CAV. It looked better because its CAVs behind humans drove like smooth human drivers. So a realistic controller needs about 60 percent CACC to halve congestion, not the 31 percent that capacity theory says.
+I will now present our results, starting with the main one. This plot shows the share of runs that congest against the share of automated cars. Human drivers alone congest 97 percent of runs. With CACC, nothing changes up to 30 percent. Then it falls, to 50 percent of runs at 60 percent CACC and 10 percent at 90 percent. ACC without V2V never helps. It stays near 100 percent and raises the delay by 60 to 100 percent. The gray line is our mid-report CAV. It looked better because its CAVs behind humans drove like smooth human drivers. So a realistic controller needs about 60 percent CACC to halve congestion, not the 31 percent that capacity theory says.
 
 ## 9. What it looks like (same arrivals, seed 281) (Seunghun, about 30 s)
 
 Key point: What congestion looks like in one run.
 
-Here is what that looks like in one run. Each line is a car moving through time, red means slow, and the black line is the merge. Today the merge breaks down after 5 minutes, and the queue grows back almost one kilometer. With all cars on ACC it is even worse. With 70 percent CACC the merge stays fluid.
+To make this concrete, here is what one run looks like. Each line is a car moving through time, red means slow, and the black line is the merge. Today the merge breaks down after 5 minutes, and the queue grows back almost one kilometer. With all cars on ACC it is even worse. With 70 percent CACC the merge stays fluid.
 
 ## 10. Why more than theory: braking waves (Seunghun, about 80 s)
 
 Key point: CACC traffic breaks down at about 90% of its capacity, so 60% is needed; CAVs behind humans run as ACC and make braking grow.
 
-Why 60 and not 31 percent? On the left, the x-axis is again the CACC share. The solid line is the lane capacity from theory. It grows with more CACC, because CACC pairs follow at 0.6 seconds. It crosses our demand, the black line, at 31 percent, which was our prediction. But in our runs, CACC traffic breaks down earlier, at about 90 percent of that capacity. That is the dashed line. The dashed line crosses our demand at 60 percent, exactly where half of our runs congest. At two other demands we tested afterwards, the margin was 14 to 18 percent. The reason is on the right. A leader brakes in front of 10 followers. Human drivers reduce the braking, to 0.7 times at the tenth car. CACC passes it on unchanged. ACC almost doubles it. In mixed traffic, every CAV behind a human drives as ACC, and these cars make every small braking at the merge grow. Ruopeng will now cover failures and the ramp meter.
+So why do we need 60 percent, and not the 31 percent that theory predicted? On the left, the x-axis is again the CACC share. The solid line is the lane capacity from theory. It grows with more CACC, because CACC pairs follow at 0.6 seconds. It crosses our demand, the black line, at 31 percent, which was our prediction. But in our runs, CACC traffic breaks down earlier, at about 90 percent of that capacity. That is the dashed line. The dashed line crosses our demand at 60 percent, exactly where half of our runs congest. At two other demands we tested afterwards, the margin was 14 to 18 percent. The reason is on the right. A leader brakes in front of 10 followers. Human drivers reduce the braking, to 0.7 times at the tenth car. CACC passes it on unchanged. ACC almost doubles it. In mixed traffic, every CAV behind a human drives as ACC, and these cars make every small braking at the merge grow.
 
-## 11. Changed demand and failures (Ruopeng, about 45 s)
+## 11. Changed demand and failures (Ruopeng, about 50 s)
 
 Key point: CACC tolerates partial message loss; losing all messages is safe but worse than human drivers, our failure case.
 
-Thanks. First, more demand. At 2,700 vehicles per hour, CACC needs more cars, and 77 percent of runs congest at half CAVs. Losing up to 30 percent of messages changes almost nothing, because the next message comes within 0.3 seconds. But if every message is lost or late, all CAVs fall back to ACC. There is no collision, but every run congests, and delay is 60 to 100 percent higher than with humans. That is our failure case. When detector D2 fails, the ramp meter switches to its fixed rate, and 37 percent of runs congest instead of 33.
+I will now show how robust these results are, first to more demand and then to failures. At 2,700 vehicles per hour, CACC needs more cars, and 77 percent of runs congest at half CAVs. Losing 30 percent of messages changes almost nothing, because the next message arrives within 0.3 seconds. But if every message is lost or late, all CAVs fall back to ACC. There is no collision, but every run congests, and delay is 60 to 100 percent higher than with humans. That is our failure case. When detector D2 fails, the ramp meter switches to its fixed rate, and 37 percent of runs congest instead of 33.
 
 ## 12. The ramp meter helps today and adds to CACC (Ruopeng, about 30 s)
 
 Key point: The ramp meter works today and adds to CACC, because the extra cars wait on the ramp.
 
-Next, the ramp meter. It works today. On the left, with human drivers only, ALINEA cuts congested runs from 97 to 33 percent, about as much as 50 to 60 percent CACC. With half CACC, it cuts them from 70 to 17 percent. On the right is one run. Without a meter, about 100 cars wait on the freeway. With the meter, about 25 wait on the ramp instead.
+Next, let me show what the ramp meter achieves. It works today. On the left, with human drivers only, ALINEA cuts congested runs from 97 to 33 percent. With half CACC, it cuts them from 70 to 17 percent. On the right is one run. Without a meter, about 100 cars wait on the freeway. With the meter, about 25 wait on the ramp instead.
 
 ## 13. Demo: same arrivals, three designs (Ruopeng, about 75 s: 20 s, then the 55 s video)
 
 Key point: Same arriving cars on three roads: human drivers jam at about 6 min, ACC at about 3 min with a longer queue, 70% CACC never.
 
-Finally, here is our demo, run with the same simulator code. Three copies of our road get the same arriving cars. Top, human drivers. Middle, 70 percent CACC. Bottom, all ACC. A red road means slower than 40 kilometers per hour.
+Finally, let me show our demo, which runs the same simulator code as all our experiments. Three copies of our road get the same arriving cars. Top, human drivers. Middle, 70 percent CACC. Bottom, all ACC.
 (Click the video.)
-Watch the clock. At about 3 minutes, the ACC road breaks down first, at the merge. Human drivers hold until about 6 minutes, and then their queue grows too. With 70 percent CACC, the same cars pass the merge without a queue. At 10 minutes, about 100 cars wait at the merge with human drivers and also with ACC, but the ACC queue started 3 minutes earlier and reaches back 1.2 kilometers. The middle road never queues. Seunghun will conclude.
+Watch the clock. At about 3 minutes, the ACC road breaks down first, at the merge. Human drivers hold until about 6 minutes, and then their queue grows too. With 70 percent CACC, the same cars pass the merge without a queue. At 10 minutes, about 100 cars wait at the merge with human drivers and also with ACC, but the ACC queue started 3 minutes earlier and reaches back 1.2 kilometers. The middle road never queues.
 
-## 14. Conclusions (Seunghun, about 45 s)
+## 14. Conclusions (Seunghun, about 50 s)
 
 Key point: Three conclusions and the main limitation.
 
-To conclude. First, connection matters more than automation. Without V2V, automated cars make this merge worse. Second, capacity theory is optimistic. CACC traffic needs 10 to 20 percent spare capacity, so about 60 percent CACC halves congestion. Third, a ramp meter helps today and adds to CACC. Our main limitation is the merge itself. It is modeled as a single point, so once jammed it passes only about 1,550 vehicles per hour, 37 percent below capacity, while the Highway Capacity Manual expects about 7 percent. So delays in jammed runs are overstated. Thank you, and we are happy to take questions.
+To conclude, here are our three findings. First, connection matters more than automation. Without V2V, automated cars make this merge worse. Second, capacity theory is optimistic. CACC traffic needs 10 to 20 percent spare capacity, so about 60 percent CACC halves congestion. Third, a ramp meter helps today and adds to CACC. Our main limitation is the merge itself. It is modeled as a single point, so once jammed it passes only about 1,550 vehicles per hour, 37 percent below capacity, while the Highway Capacity Manual expects about 7 percent. So delays in jammed runs are overstated. Thank you, and we are happy to take questions.
 
 ---
 
