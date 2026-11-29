@@ -147,7 +147,88 @@ def cav_rows() -> None:
         plt.close(fig)
 
 
+def capacity_margin() -> None:
+    """Slide 10 (left): lane capacity of CACC traffic by share (theory) vs. our demand, and 90% of it, where CACC
+    traffic is half congested in our runs (Fig. 2b of the report)."""
+    cfg = load_config()
+    from cavsim.metrics import capacity_vph
+    sim = cfg["simulation"]
+    ps = np.linspace(0, 1, 201)
+    cap = np.array([capacity_vph(cfg["human_idm"], sim["vehicle_length_m"], sim["free_speed_mps"], p,
+                                 dict(cfg["cav"], controller="cacc")) for p in ps])
+    demand = 2600.0
+    p_theory, p_margin = ps[np.argmax(cap >= demand)], ps[np.argmax(0.9 * cap >= demand)]
+    fig, ax = plt.subplots(figsize=(6.0, 3.67))
+    ax.plot(100 * ps, cap, color=BLUE, lw=3, label="lane capacity (theory)")
+    ax.plot(100 * ps, 0.9 * cap, color=BLUE, lw=2.5, ls="--", label="90% of it: CACC traffic breaks down")
+    ax.axhline(demand, color=INK, lw=2)
+    ax.text(2, demand + 40, "our demand 2,600 veh/h", fontsize=14, color=INK, va="bottom")
+    ax.plot(100 * p_theory, demand, "o", ms=11, color=BLUE, zorder=5)
+    ax.plot(100 * p_margin, demand, "o", ms=11, color=ORANGE, zorder=5)
+    ax.annotate(f"theory: {100 * p_theory:.0f}% is enough", (100 * p_theory, demand - 25), (1, 2110), fontsize=15,
+                weight="bold", color=BLUE, arrowprops={"arrowstyle": "-|>", "color": BLUE, "lw": 1.5})
+    ax.text(100 * p_margin + 2, 2420, f"runs: {100 * p_margin:.0f}%", fontsize=15, weight="bold", color=ORANGE)
+    ax.set_xlim(0, 100); ax.set_ylim(2000, 4000)
+    ax.set_xlabel("CACC share [%]"); ax.set_ylabel("veh/h")
+    ax.legend(loc="upper left", fontsize=13, frameon=False)
+    fig.tight_layout(); fig.savefig(OUT / "slide_capacity_margin.png"); plt.close(fig)
+
+
+def amplification_bars() -> None:
+    """Slide 10 (right): a leader brakes in front of 10 followers; speed drop of the 10th car / the leader's."""
+    vals = [("human", 0.70, GRAY), ("CACC", 1.00, BLUE), ("ACC", 1.98, ORANGE)]
+    fig, ax = plt.subplots(figsize=(4.0, 3.67))
+    for i, (name, v, c) in enumerate(vals):
+        ax.bar(i, v, width=0.66, color=c)
+        ax.text(i, v + 0.04, f"{v:.2f}\u00d7", ha="center", va="bottom", fontsize=15, weight="bold", color=INK)
+    ax.axhline(1.0, color=INK, lw=1.2, ls=":")
+    ax.set_xticks(range(3), [v[0] for v in vals], fontsize=15)
+    ax.set_ylim(0, 2.4); ax.set_ylabel("10th car's speed drop\n\u00f7 leader's")
+    ax.grid(axis="x", visible=False)
+    fig.tight_layout(); fig.savefig(OUT / "slide_amplification.png"); plt.close(fig)
+
+
+def meter_effect() -> None:
+    """Slide 12: (a) congested runs with and without ALINEA (13%), human drivers and 50% CACC (outputs/tmc);
+    (b) one run (seed 281, human drivers): cars waiting on the freeway and on the ramp, without and with the meter."""
+    import json
+    sys.path.insert(0, str(ROOT))
+    from live_visualization.server import build_case
+    tmc = pd.read_csv(ROOT / "outputs" / "tmc" / "seed_means.csv")
+    get = lambda meter, p: 100 * float(tmc[(tmc.meter == meter) & (tmc.penetration == p)].congested_share.iloc[0])
+    config = json.loads((ROOT / "configs" / "scenarios.json").read_text(encoding="utf-8"))
+    series = {}
+    for meter in ("none", "alinea13"):
+        sim, _ = build_case(config, {"run": 4, "penetration": 0.0, "design": "cacc", "meter": meter, "seed": 281})
+        t, fw, rp = [], [], []
+        while sim.time_s < 900 - 1e-9:
+            if round(sim.time_s * 10) % 50 == 0:
+                slow = sum(1 for v in sim.vehicles if v.x < 1600 and v.v * 3.6 < 40)
+                t.append(sim.time_s / 60); fw.append(slow + len(sim.mainline_queue)); rp.append(len(sim.ramp_queue))
+            sim.step()
+        series[meter] = (np.array(t), np.array(fw), np.array(rp))
+    PURPLE = "#6B5CA5"
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11.1, 3.9), gridspec_kw={"width_ratios": [1, 1.5]})
+    groups = [("human drivers", 0.0), ("50% CACC", 0.5)]
+    for g, (name, p) in enumerate(groups):
+        for k, (meter, c) in enumerate((("no meter", GRAY), ("ALINEA 13% (tuned)", PURPLE))):
+            v = get(meter, p)
+            a.bar(g + (k - 0.5) * 0.36, v, width=0.34, color=c, label=("no meter", "ramp meter")[k] if g == 0 else None)
+            a.text(g + (k - 0.5) * 0.36, v + 2, f"{v:.0f}%", ha="center", va="bottom", fontsize=16, weight="bold")
+    a.set_xticks(range(2), [g[0] for g in groups]); a.set_ylim(0, 115); a.set_ylabel("runs congested [%]")
+    a.grid(axis="x", visible=False); a.legend(loc="upper right", fontsize=13, frameon=False)
+    a.set_title("(a) 30 runs each", fontsize=15, loc="left")
+    t0, fw0, rp0 = series["none"]; t1, fw1, rp1 = series["alinea13"]
+    b.plot(t0, fw0, color=GRAY, lw=3, label="no meter: waiting on the freeway")
+    b.plot(t1, fw1, color=PURPLE, lw=3, label="meter: waiting on the freeway")
+    b.plot(t1, rp1, color=PURPLE, lw=2.5, ls="--", label="meter: waiting on the ramp")
+    b.set_xlim(0, 15); b.set_ylim(0, 115); b.set_xlabel("time [min]"); b.set_ylabel("cars waiting")
+    b.legend(loc="upper left", fontsize=13, frameon=False)
+    b.set_title("(b) one run (seed 281), human drivers", fontsize=15, loc="left")
+    fig.tight_layout(); fig.savefig(OUT / "slide_meter.png"); plt.close(fig)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    main_result(); theory_vs_experiment(); platoon(); time_space(); cav_rows()
+    main_result(); theory_vs_experiment(); platoon(); time_space(); cav_rows(); capacity_margin(); amplification_bars(); meter_effect()
     print("slide figures in", OUT)

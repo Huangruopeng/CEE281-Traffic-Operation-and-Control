@@ -3,8 +3,8 @@
 Deck: https://claude.ai/artifact/AUR6uAovB4i4XLzCHzmxzW (main slides 1-14, backup B1-B11).
 
 Limit: 12 minutes sharp for two people, then 3 minutes of questions. The script below is about 11 min with
-the demo video (Ruopeng about 5 min 35 s including the 80 s demo, Seunghun about 5 min 35 s; spoken words: Ruopeng 694,
-Seunghun 722, at about 130 words per minute).
+the demo video (Ruopeng about 5 min 35 s including the 80 s demo, Seunghun about 5 min 35 s; spoken words: Ruopeng 696,
+Seunghun 716, at about 130 words per minute).
 Each student answers questions on the components they own (slide B11).
 
 | # | Slide | Speaker | Time |
@@ -15,7 +15,7 @@ Each student answers questions on the components they own (slide B11).
 | 4 | Human drivers and the merge rule | Seunghun | 50 s |
 | 5 | Two automated cars: one controller, with or without V2V | Seunghun | 80 s |
 | 6 | Basic TMC: ALINEA ramp meter | Ruopeng | 35 s |
-| 7 | Experiments and checks: 30 seeds per setting, about 4,800 runs | Ruopeng | 35 s |
+| 7 | Experiments: four questions, 30 runs per setting | Ruopeng | 35 s |
 | 8 | About 60% CACC halves congestion | Seunghun | 45 s |
 | 9 | What it looks like (same arrivals, seed 281) | Seunghun | 25 s |
 | 10 | Why more than theory: braking waves | Seunghun | 75 s |
@@ -62,11 +62,11 @@ Our automated car runs a real controller, not just a shorter gap. Compare the th
 
 Our basic TMC is a ramp meter. Every 30 seconds it reads the occupancy at D2 and adjusts the release rate with ALINEA, always between 240 and 900 vehicles per hour. When the ramp storage is almost full, it releases at the maximum rate. When D2 data are lost, it falls back to a fixed 600 vehicles per hour. We chose the target occupancy, 13 percent, on 20 separate seeds, so it is not tuned on the runs we report.
 
-## 7. Experiments and checks: 30 seeds per setting, about 4,800 runs (Ruopeng, about 35 s)
+## 7. Experiments: four questions, 30 runs per setting (Ruopeng, about 35 s)
 
-요지: 약 4,800회, 설정마다 시드 30개. 시험 목록과 검증.
+요지: 실험은 네 가지 질문에 답한다: (1) CACC 몇 %? (8번) (2) 왜 이론보다 많이? (10번) (3) 고장 나면? (11번) (4) 램프 미터는? (12번). 설정마다 30번, 몇 번 막혔는지 보고. 검증 통과.
 
-We ran about 4,800 simulations, 30 seeds per setting: CAV shares from 0 to 100 percent for CACC, ACC and our mid-report design, plus a higher demand, lost or late messages, a lost detector, and a braking leader in front of 10 followers. The checks: no queue without ramp traffic, detector counts match a recount, every car is accounted for, the time step changes no result, and there is no collision in any run.
+We ran about 4,800 simulations, 30 per setting, to answer four questions. How many CACC cars are needed? We vary the CAV share for CACC, ACC and our mid-report design. Why? A leader brakes in front of 10 followers. What if things go wrong? More demand, lost or late messages, a lost detector. And does a ramp meter help? The simulator also passes our checks, including no collision in any run.
 
 ## 8. About 60% CACC halves congestion (Seunghun, about 45 s)
 
@@ -82,9 +82,9 @@ Here is what that looks like for one seed. Each line is a car, red is slow, and 
 
 ## 10. Why more than theory: braking waves (Seunghun, about 75 s)
 
-요지: 이유: 정체는 수요/용량 0.9에서 시작(이론은 1). 사람 뒤 CAV가 ACC로 돌아가 파동을 키우기 때문. 대열 시험 0.70 / 1.00 / 1.98.
+요지: 왼쪽: 가로축 CACC 비율, 세로축 시간당 차량. 이론 용량(실선)이 수요 2,600과 31%에서 만남 = 예측. 실제로는 용량의 90%(점선)에서 무너짐 → 60%에서 만남 = 실험에서 절반 정체되는 지점. 오른쪽: 10번째 차 감속 ÷ 앞차 감속: 사람 0.70, CACC 1.00, ACC 1.98. 사람 뒤 CAV는 ACC로 달려 흔들림을 키움.
 
-Why 60 and not 31 percent? On the left, we plot congestion against demand divided by the steady-state capacity of each traffic mix. Theory says a merge congests only above 1. Human drivers come close to that. But every CACC case, at both demands and with both kinds of human drivers, reaches half congestion at 0.9. We found this after the runs, so we tested it on two new demands: there it came at 0.86 and 0.82. So CACC traffic needs 10 to 20 percent spare capacity. The reason is on the right: a leader brakes in front of 10 followers. Human drivers damp the wave, to 0.7 times. CACC passes it on unchanged. ACC doubles it. At 50 percent CAVs, a quarter of all car pairs are CAVs behind humans, driving as ACC, and they amplify every merge disturbance. This matches Ploeg's theory: 0.6 seconds is at the edge of string stability, and ACC would need more than 3 seconds.
+Why 60 and not 31 percent? On the left, the x-axis is again the CACC share. The solid line is the lane capacity from theory: it grows with more CACC, because CACC pairs follow at 0.6 seconds. It crosses our demand, the black line, at 31 percent; that was our prediction. But in our runs, CACC traffic breaks down earlier, at about 90 percent of that capacity: the dashed line. The dashed line crosses our demand at 60 percent, exactly where half of our runs congest. At two other demands we tested afterwards, the margin was 14 to 18 percent. The reason is on the right: a leader brakes in front of 10 followers. Human drivers damp the braking, to 0.7 times at the tenth car. CACC passes it on unchanged. ACC almost doubles it. In mixed traffic, every CAV behind a human drives as ACC, and these cars amplify each disturbance at the merge.
 
 ## 11. Changed demand and failures (Ruopeng, about 40 s)
 
@@ -94,9 +94,9 @@ Next, changed demand and failures. At 2,700 vehicles per hour, CACC needs more c
 
 ## 12. The ramp meter helps today and adds to CACC (Ruopeng, about 35 s)
 
-요지: 램프 미터는 지금 효과 있음(97%에서 33%), CACC 50~60%만큼, CACC와 함께 쓰면 17%.
+요지: 왼쪽 막대: 미터 켜면 사람 97→33%, CACC 50%는 70→17%. 오른쪽: 한 판에서 미터 없으면 본선에 약 100대 대기, 미터 있으면 램프에 약 25대가 대신 기다리고 본선은 안 막힘.
 
-The ramp meter works today. With human drivers only, ALINEA cuts congestion from 97 to 33 percent of runs and delay by a quarter, because the extra cars wait on the ramp instead of breaking down the merge. That is about as much as 50 to 60 percent CACC. And the two add up: with half CACC plus the meter, congestion falls to 17 percent and delay is 59 percent lower than today.
+The ramp meter works today. On the left: with human drivers only, ALINEA cuts congested runs from 97 to 33 percent, about as much as 50 to 60 percent CACC. With half CACC, it cuts them from 70 to 17 percent. On the right is how, in one run: without a meter, about 100 cars end up waiting on the freeway. With the meter, about 25 cars wait on the ramp instead, and the freeway does not queue.
 
 ## 13. Demo: same arrivals, three designs (Ruopeng, about 80 s: 25 s, then the 55 s video)
 
@@ -141,6 +141,7 @@ To conclude. First, connection matters more than automation: without V2V, automa
 - What does the ramp meter see? Only the D2 occupancy every 30 s (and the ramp queue count for the storage override). Bounds 240-900 veh/h; D2 lost -> fixed 600 veh/h (capacity minus mainline demand).
 - How was the 13% target chosen? On 20 separate seeds (311-330), 11-19% tested, lowest delay without ramp overflow; evaluated on seeds 281-310.
 - Why is ALINEA at 17% bad? 17% is the occupancy at capacity; D2 stays just below it before the breakdown, so the meter stays at the maximum rate (87% congested).
+- Why ALINEA and not a fixed rate? At our constant demand a fixed 600 veh/h (about capacity minus mainline demand) does as well (30% congested, delay 7.6), because it is tuned to the known demand. With mainline 2,000 veh/h, fixed 600 gives 67% congested and 13.4 veh·h, ALINEA 60% and 9.9 veh·h: the feedback adapts (quick check, 30 seeds).
 - How do you know the simulator is right? No queue without ramp traffic, detector counts equal a recount, conservation, time step 0.05/0.1/0.2 s gives the same verdicts, no collision in about 4,800 runs (B7).
 - How uncertain are the numbers? 30 seeds; the congested share has a 95% interval of about ±15 points at middle shares; human-driver results depend on ramp-driver aggressiveness (re-check every 1 s: 97% -> 57%) (B4).
 - Why do ACC cars also wait at the road entrance in the demo? ACC amplifies small disturbances (1.98): a car that enters a little close to the one ahead brakes, and the next car enters at that lower speed. With 100% ACC a slow zone forms at the entrance even without ramp traffic (5.7 veh·h vs 1.2 with human drivers). This is partly an effect of where our road starts, so we state ACC's delay as 60-100% above human drivers: 20.9 vs 10.1 veh·h measured, 15.6 vs 9.7 without the entrance queue. The entrance queue holds cars back from the merge, so the congested share at D1 is not overstated.
