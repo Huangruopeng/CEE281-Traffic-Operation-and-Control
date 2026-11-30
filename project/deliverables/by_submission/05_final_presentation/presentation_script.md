@@ -15,13 +15,13 @@ Each student answers questions on the components they own (slide B11).
 | 5 | Two automated cars: one controller, with or without V2V | Seunghun | 95 s |
 | 6 | Basic TMC: ALINEA ramp meter | Ruopeng | 50 s |
 | 7 | Experiments: four questions, 30 runs per setting | Ruopeng | 45 s |
-| 8 | About 60% CACC halves congestion | Seunghun | 65 s |
+| 8 | About 60% CACC halves congestion | Seunghun | 55 s |
 | 9 | What it looks like (same arrivals, seed 281) | Seunghun | 30 s |
 | 10 | Why more than theory: braking waves | Seunghun | 100 s |
 | 11 | Changed demand and failures | Ruopeng | 50 s |
 | 12 | The ramp meter helps today and adds to CACC | Ruopeng | 30 s |
 | 13 | Demo: same arrivals, three designs | Ruopeng | 75 s |
-| 14 | Conclusions | Seunghun | 55 s |
+| 14 | Conclusions | Seunghun | 50 s |
 
 ---
 
@@ -67,11 +67,11 @@ Key point: Four questions, and the slide that answers each.
 
 Before the results, I will talk about our experiments. We ran about 4,800 simulations to answer four questions. First, how many CACC cars do we need? We change the share of CACC, ACC, and our mid-report CAV from 0 to 100 percent. Second, why do we need more than theory says? The first car in a line of 11 brakes, and we watch how the braking moves back. Third, what if things go wrong? We test more demand, lost messages, and a broken detector. Fourth, does a ramp meter help? We run each case 30 times, with different random arrivals.
 
-## 8. About 60% CACC halves congestion (Seunghun, about 65 s)
+## 8. About 60% CACC halves congestion (Seunghun, about 55 s)
 
 Key point: Main result: about 60% CACC halves congestion, twice the theory's 31%; ACC never helps.
 
-Now I will talk about our results, starting with the main one. The y-axis is the share of runs that congest, and the x-axis is the share of automated cars. With only human drivers, 97 percent of runs congest. With CACC, nothing changes up to 30 percent. Then it goes down. At 60 percent CACC, half of the runs congest, and at 90 percent, only 10 percent do. ACC without V2V never helps. It stays near 100 percent and makes the delay 60 to 100 percent longer. The gray line is our mid-report CAV. It overestimated the benefit, because its CAVs behind humans drove like humans, while a real CAV there has to drive like ACC. So with a real controller, we need about 60 percent CACC to cut congestion in half, not the 31 percent from theory.
+Now I will talk about our results, starting with the main one. The y-axis is the share of runs that congest, and the x-axis is the share of automated cars. With only human drivers, 97 percent of runs congest. With CACC, nothing changes up to 30 percent. Then it goes down. At 60 percent CACC, half of the runs congest, and at 90 percent, only 10 percent do. ACC without V2V never helps. It stays near 100 percent and makes the delay 60 to 100 percent longer. The gray line is our mid-report CAV. It overestimated the benefit, because its CAVs behind humans drove like humans, while a real CAV there has to drive like ACC.
 
 ## 9. What it looks like (same arrivals, seed 281) (Seunghun, about 30 s)
 
@@ -105,11 +105,11 @@ Finally, I will show our demo. It uses the same simulator code as all our experi
 (Click the video.)
 Watch the clock. At about 3 minutes, the ACC road breaks down first, at the merge. The human drivers are fine until about 6 minutes, and then their queue grows too. With 70 percent CACC, the same cars pass the merge without a queue. At 10 minutes, about 100 cars wait at the merge with human drivers and also with ACC, but the ACC queue started 3 minutes earlier and reaches back 1.2 kilometers. The middle road never has a queue.
 
-## 14. Conclusions (Seunghun, about 55 s)
+## 14. Conclusions (Seunghun, about 50 s)
 
 Key point: Three conclusions and the main limitation.
 
-Now I will sum up our three findings. First, connection matters more than automation. Without V2V, automated cars make this merge worse. Second, capacity theory is too optimistic. CACC traffic needs 10 to 20 percent extra capacity, so we need about 60 percent CACC to cut congestion in half. Third, a ramp meter helps today, and it helps even more together with CACC. Our main limitation is the merge itself. In our model, the merge is a single point. So once it jams, only about 1,550 cars per hour get through, 37 percent below capacity. The Highway Capacity Manual expects a drop of only about 7 percent. So the delays in jammed runs are too high. Thank you. We are happy to take questions.
+Now I will sum up our three findings. First, connection matters more than automation. Without V2V, automated cars make this merge worse. Second, capacity theory is too optimistic. CACC traffic needs 10 to 20 percent extra capacity, so we need about 60 percent CACC to cut congestion in half. Third, a ramp meter helps today, and it helps even more together with CACC. Our main limitation is that our merge is a single point. Once it jams, it loses 37 percent of its capacity, while the Highway Capacity Manual expects only about 7 percent. So the delays in jammed runs are too high. Thank you. We are happy to take questions.
 
 ---
 
