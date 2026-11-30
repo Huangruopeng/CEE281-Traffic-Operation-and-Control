@@ -17,7 +17,7 @@ Each student answers questions on the components they own (slide B11).
 | 7 | Experiments: four questions, 30 runs per setting | Ruopeng | 45 s |
 | 8 | About 60% CACC halves congestion | Seunghun | 65 s |
 | 9 | What it looks like (same arrivals, seed 281) | Seunghun | 30 s |
-| 10 | Why more than theory: braking waves | Seunghun | 110 s |
+| 10 | Why more than theory: braking waves | Seunghun | 100 s |
 | 11 | Changed demand and failures | Ruopeng | 50 s |
 | 12 | The ramp meter helps today and adds to CACC | Ruopeng | 30 s |
 | 13 | Demo: same arrivals, three designs | Ruopeng | 75 s |
@@ -79,11 +79,11 @@ Key point: What congestion looks like in one run.
 
 Here is what one run looks like. Each line is one car. The x-axis is time, and the y-axis is position. Red means slow, and the black line is the merge. With human drivers, the merge breaks down after 5 minutes, and the queue grows back almost 1 kilometer. With all cars on ACC, it is even worse. With 70 percent CACC, the merge never jams.
 
-## 10. Why more than theory: braking waves (Seunghun, about 110 s)
+## 10. Why more than theory: braking waves (Seunghun, about 100 s)
 
 Key point: CACC traffic breaks down at about 90% of its capacity, so 60% is needed; CAVs behind humans run as ACC and make braking grow.
 
-Now I will talk about why we need 60 percent, and not the 31 percent that theory predicted. On the left, the x-axis is again the CACC share. The solid line is how many cars the lane can carry, from theory. It goes up with more CACC, because CACC cars follow each other at 0.6 seconds. It crosses our demand, the black line, at 31 percent, which was our prediction. But in our runs, CACC traffic breaks down earlier, at about 90 percent of that capacity. That is the dashed line. The dashed line crosses our demand at 60 percent, exactly where half of our runs congest. We later tested two other demands, and there traffic broke down at 82 to 86 percent of capacity. So why does CACC traffic break down early? The right figure shows a test of how braking moves back through a line of cars. Eleven cars drive at 90 kilometers per hour, and the first car slows down to 58. With human drivers, the tenth car behind it slows down only 0.7 times as much. With CACC, exactly as much. With ACC, almost twice as much. In mixed traffic, a CAV behind a human gets no V2V message, so it drives as ACC and makes every small braking at the merge bigger. That is why the merge jams before it reaches the capacity from theory, at about 90 percent of it in our runs.
+Now I will talk about why we need 60 percent, and not the 31 percent that theory predicted. On the left, the x-axis is again the CACC share. The solid line is how many cars the lane can carry, from theory. It goes up with more CACC, because CACC cars follow each other at 0.6 seconds. It crosses our demand, the black line, at 31 percent, which was our prediction. But in our runs, CACC traffic breaks down earlier, at about 90 percent of that capacity. That is the dashed line. The dashed line crosses our demand at 60 percent, exactly where half of our runs congest. We later tested two other demands, and there traffic broke down at 82 to 86 percent of capacity. So why does CACC traffic break down early? The right figure shows a braking test. The first of 11 cars slows from 90 to 58 kilometers per hour. With human drivers, the tenth car slows down only 0.7 times as much. With CACC, the same. With ACC, about twice as much. A CAV behind a human gets no V2V message, so it drives as ACC and makes small brakings at the merge bigger. That is why the merge jams at about 90 percent of the capacity from theory.
 
 ## 11. Changed demand and failures (Ruopeng, about 50 s)
 
